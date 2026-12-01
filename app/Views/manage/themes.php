@@ -85,15 +85,26 @@ if ($editDayId !== null) {
               <span style="padding:1px 6px;border-radius:4px;background:<?= esc($pal['primary_600'], 'attr') ?>;color:<?= esc($pal['text_on_primary'] ?? '#FFFFFF', 'attr') ?>;font-size:0.75rem;font-weight:700" title="Warna Font Tombol">Aa</span>
             </div>
 
-            <div style="font-weight:700;font-size:0.9375rem;color:<?= esc($pal['text_primary'] ?? '#1C2226', 'attr') ?>"><?= esc($pal['label']) ?></div>
+            <div class="row-between" style="gap:6px">
+              <div style="font-weight:700;font-size:0.9375rem;color:<?= esc($pal['text_primary'] ?? '#1C2226', 'attr') ?>"><?= esc($pal['label']) ?></div>
+              <?php if (($defaultPaletteSlug ?? 'default') === $slug): ?>
+                <span class="chip chip--success" style="font-size:0.6875rem">✓ Tema Default</span>
+              <?php endif; ?>
+            </div>
             <div style="font-size:0.75rem;color:<?= esc($pal['text_secondary'] ?? '#5B666B', 'attr') ?>">
               Font <code><?= esc($pal['text_primary'] ?? '#1C2226') ?></code> · Opasitas <?= (int) $pal['bg_opacity'] ?>%
             </div>
           </div>
 
-          <div class="row" style="gap:6px;padding-top:4px">
+          <div class="row" style="gap:6px;padding-top:4px;flex-wrap:wrap">
             <a href="<?= site_url('themes?edit_palette=' . urlencode($slug) . '#editor-palet') ?>" class="btn btn-sm btn-primary" style="flex:1">Edit Tema</a>
             <a href="<?= site_url('themes?preview_theme=' . urlencode($slug === 'default' ? 'default' : 'palette:' . $slug)) ?>" class="btn btn-sm btn-secondary">Pratinjau</a>
+            <?php if (($defaultPaletteSlug ?? 'default') !== $slug): ?>
+              <form method="post" action="<?= site_url('themes/palettes/' . urlencode($slug) . '/default') ?>" style="margin:0;width:100%">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-sm btn-secondary btn-block">Jadikan Tema Default</button>
+              </form>
+            <?php endif; ?>
           </div>
         </div>
       <?php endforeach; ?>

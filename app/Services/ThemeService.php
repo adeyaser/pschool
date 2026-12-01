@@ -460,9 +460,59 @@ final class ThemeService
         }
 
         $db->table('theme_palettes')->where('slug', $slug)->delete();
+        if ($this->getDefaultPaletteSlug() === $slug) {
+            db_connect()->table('app_settings')->where('setting_key', 'default_theme_palette')->delete();
+        }
         audit('theme.delete_palette', 'theme_palette', null, ['slug' => $slug], $user['school_id'] ?? null);
 
         return 'deleted';
+    }
+
+    /**
+     * Ambil slug palet yang ditetapkan sebagai tema default aplikasi.
+     */
+    public function getDefaultPaletteSlug(): string
+    {
+        try {
+            $row = db_connect()->table('app_settings')
+                ->select('setting_value')
+                ->where('setting_key', 'default_theme_palette')
+                ->get()->getRowArray();
+            $slug = trim((string) ($row['setting_value'] ?? ''));
+
+            return $slug !== '' ? $slug : 'default';
+        } catch (\Throwable) {
+            return 'default';
+        }
+    }
+
+    /**
+     * Tetapkan salah satu palet tema sebagai tema default aplikasi (tanpa migrasi tambahan).
+     *
+     * @param array<string, mixed> $user
+     */
+    public function setDefaultPalette(array $user, string $slug): string
+    {
+        if (! in_array($user['role'] ?? '', ['admin', 'owner'], true)) {
+            throw new AccessDenied('Hanya admin atau direktris yang dapat mengubah tema default.');
+        }
+
+        $palettes = $this->listPalettes();
+        if (! isset($palettes[$slug])) {
+            throw new DomainError('Palet tema tidak ditemukan.');
+        }
+
+        $db  = db_connect();
+        $now = now_utc();
+        $db->query(
+            'INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at)',
+            ['default_theme_palette', $slug, $now]
+        );
+
+        audit('theme.set_default', 'theme_palette', null, ['slug' => $slug], $user['school_id'] ?? null);
+
+        return (string) $palettes[$slug]['label'];
     }
 
     /**
@@ -512,6 +562,11 @@ final class ThemeService
             $schoolId = $schools[0] ?? null;
         }
 
+        $defaultSlug = $this->getDefaultPaletteSlug();
+        if (! isset($palettes[$defaultSlug])) {
+            $defaultSlug = 'default';
+        }
+
         // 2. Override cabang kemudian override global yayasan
         $scopes = array_values(array_filter([$schoolId, 'global']));
         foreach ($scopes as $scope) {
@@ -520,7 +575,7 @@ final class ThemeService
                 continue;
             }
             if ($ov['mode'] === 'off') {
-                return $this->buildThemePayload($palettes, 'default', null, 'off');
+                return $this->buildThemePayload($palettes, $defaultSlug, null, 'off');
             }
             if ($ov['mode'] === 'forced' && $ov['forced_national_day_id'] !== null) {
                 $forced = $db->table('national_days')->where('id', $ov['forced_national_day_id'])->get()->getRowArray();
@@ -576,7 +631,7 @@ final class ThemeService
             return $this->buildThemePayload($palettes, $bestMatch['palette'], $bestMatch, 'auto');
         }
 
-        return $this->buildThemePayload($palettes, 'default', null, 'default');
+        return $this->buildThemePayload($palettes, $defaultSlug, null, 'default');
     }
 
     /**

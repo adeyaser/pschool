@@ -88,6 +88,7 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('themes/override', 'Web\ManageController::saveThemeOverride', ['filter' => 'auth:admin,owner']);
     $routes->post('themes/palettes', 'Web\ManageController::savePalette', ['filter' => 'auth:admin,owner']);
     $routes->post('themes/palettes/(:segment)', 'Web\ManageController::savePalette/$1', ['filter' => 'auth:admin,owner']);
+    $routes->post('themes/palettes/(:segment)/default', 'Web\ManageController::setDefaultPalette/$1', ['filter' => 'auth:admin,owner']);
     $routes->post('themes/palettes/(:segment)/reset', 'Web\ManageController::resetPalette/$1', ['filter' => 'auth:admin,owner']);
     $routes->post('themes/days', 'Web\ManageController::saveNationalDay', ['filter' => 'auth:admin,owner']);
     $routes->post('themes/days/(:segment)', 'Web\ManageController::saveNationalDay/$1', ['filter' => 'auth:admin,owner']);

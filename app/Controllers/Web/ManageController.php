@@ -223,16 +223,17 @@ class ManageController extends BaseController
         $branchId = $user['role'] === 'owner' ? ($this->request->getGet('school_id') ?: null) : $user['school_id'];
 
         return $this->page('manage/themes', [
-            'pageTitle'       => 'Tema Template Hari Nasional',
-            'activeNav'       => 'themes',
-            'nationalDays'    => $themeSvc->listNationalDays($user, is_string($branchId) ? $branchId : null),
-            'override'        => $themeSvc->getOverrideSetting($user, is_string($branchId) ? $branchId : null),
-            'palettes'        => $themeSvc->listPalettes(),
-            'motifs'          => \App\Services\ThemeService::MOTIFS,
-            'editPaletteSlug' => $this->request->getGet('edit_palette') ?: null,
-            'editDayId'       => $this->request->getGet('edit_day') ?: null,
-            'branches'        => $user['role'] === 'owner' ? (new SchoolService())->listBranches($user) : [],
-            'branchId'        => $branchId,
+            'pageTitle'          => 'Tema Template Hari Nasional',
+            'activeNav'          => 'themes',
+            'nationalDays'       => $themeSvc->listNationalDays($user, is_string($branchId) ? $branchId : null),
+            'override'           => $themeSvc->getOverrideSetting($user, is_string($branchId) ? $branchId : null),
+            'palettes'           => $themeSvc->listPalettes(),
+            'defaultPaletteSlug' => $themeSvc->getDefaultPaletteSlug(),
+            'motifs'             => \App\Services\ThemeService::MOTIFS,
+            'editPaletteSlug'    => $this->request->getGet('edit_palette') ?: null,
+            'editDayId'          => $this->request->getGet('edit_day') ?: null,
+            'branches'           => $user['role'] === 'owner' ? (new SchoolService())->listBranches($user) : [],
+            'branchId'           => $branchId,
         ]);
     }
 
@@ -256,6 +257,19 @@ class ManageController extends BaseController
 
             return redirect()->to(site_url('themes'))
                 ->with('success', $action === 'deleted' ? 'Palet kustom dihapus.' : 'Palet dikembalikan ke warna & latar bawaan.');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('themes'))->with('error', $e->getMessage());
+        }
+    }
+
+    public function setDefaultPalette(string $slug): RedirectResponse
+    {
+        try {
+            $label = (new \App\Services\ThemeService())->setDefaultPalette(Auth::require(), $slug);
+            session()->remove('preview_theme');
+
+            return redirect()->to(site_url('themes'))
+                ->with('success', "Palet '{$label}' berhasil ditetapkan sebagai Tema Default.");
         } catch (DomainError|AccessDenied $e) {
             return redirect()->to(site_url('themes'))->with('error', $e->getMessage());
         }
