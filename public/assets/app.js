@@ -784,6 +784,9 @@
     return token;
   }
 
+  // Ekspos agar banner PWA Installer dapat langsung mengaktifkan FCM saat tombol Install diklik
+  window.pschoolEnableFcm = initFcmWeb;
+
   if (enablePushBtn) {
     enablePushBtn.addEventListener('click', async () => {
       try {
@@ -847,11 +850,21 @@
     });
   }
 
-  // Aktifkan listener foreground & sinkronisasi token otomatis bila izin browser sudah granted
-  if (cfg.fcmWeb && cfg.fcmWeb.apiKey && 'Notification' in window && Notification.permission === 'granted') {
-    window.addEventListener('load', () => {
-      initFcmWeb(false).catch(() => {});
-    });
+  // Aktifkan otomatis: (1) jika izin sudah granted -> sinkronisasi langsung;
+  // (2) jika dibuka dari aplikasi PWA terpasang (standalone) dan izin masih 'default' -> minta izin otomatis pada sentuhan pertama.
+  const isPwaStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  if (cfg.fcmWeb && cfg.fcmWeb.apiKey && 'Notification' in window) {
+    if (Notification.permission === 'granted') {
+      window.addEventListener('load', () => {
+        initFcmWeb(false).catch(() => {});
+      });
+    } else if (Notification.permission === 'default' && isPwaStandalone && !localStorage.getItem('ps_fcm_auto_asked')) {
+      const autoAskOnce = () => {
+        localStorage.setItem('ps_fcm_auto_asked', '1');
+        initFcmWeb(true).catch(() => {});
+      };
+      window.addEventListener('pointerdown', autoAskOnce, { once: true, passive: true });
+    }
   }
 
   // Sertakan fcm_token saat logout agar perangkat tidak menerima notifikasi akun sebelumnya.

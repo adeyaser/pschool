@@ -150,16 +150,26 @@ $pwaBottomCss = $pwaAboveDock
 
   installBtn.addEventListener('click', function () {
     if (!deferredPrompt) return;
+    // Langsung picu izin & registrasi FCM Push dalam gesture klik Install (bila pengguna sudah login)
+    if (typeof window.pschoolEnableFcm === 'function' && 'Notification' in window && Notification.permission !== 'denied') {
+      window.pschoolEnableFcm(true).catch(function () {});
+    }
     deferredPrompt.prompt();
-    deferredPrompt.userChoice.then(function () {
+    deferredPrompt.userChoice.then(function (choice) {
       deferredPrompt = null;
       bar.classList.remove('is-visible');
+      if (choice && choice.outcome === 'accepted' && typeof window.pschoolEnableFcm === 'function') {
+        window.pschoolEnableFcm(false).catch(function () {});
+      }
     }).catch(function () {});
   });
 
   window.addEventListener('appinstalled', function () {
     deferredPrompt = null;
     bar.classList.remove('is-visible');
+    if (typeof window.pschoolEnableFcm === 'function') {
+      window.pschoolEnableFcm(false).catch(function () {});
+    }
   });
 
   // iPhone / iPad Safari (tidak mendukung beforeinstallprompt -> tampilkan panduan 1 baris)
