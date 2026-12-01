@@ -201,6 +201,135 @@ $brand = $appBrand ?? app_brand();
         </div>
       </div>
 
+      <!-- Pengaturan REST API Eksternal Media Feed (Upload, Tampil GET, & Hapus Image/Video) -->
+      <div class="stack" style="border-top:1px solid var(--neutral-200);padding-top:16px;gap:12px">
+        <div class="row-between" style="align-items:flex-start;gap:10px">
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:700;font-size:0.9375rem">REST API Eksternal — Media Feed Aktivitas (Image / Video)</div>
+            <div class="field-hint">
+              Arahkan upload, tampil (GET), dan hapus foto/video di menu <strong>Feed Aktivitas</strong> ke server REST API eksternal. Saat nonaktif, media disimpan di server lokal.
+            </div>
+          </div>
+          <div style="flex-shrink:0">
+            <?= ! empty($brand['ext_media_enabled'])
+                ? chip(['Aktif', 'success', 'check'])
+                : chip(['Nonaktif (Lokal)', 'neutral', 'minus']) ?>
+          </div>
+        </div>
+
+        <div class="stack" style="gap:12px;padding:14px;background:var(--neutral-100);border:1px solid var(--neutral-200);border-radius:var(--r-sm)">
+          <div class="field">
+            <label for="setExtEnabled">Status Layanan REST API Media</label>
+            <?php $extOn = (string) old('ext_media_enabled', ! empty($brand['ext_media_enabled']) ? '1' : '0'); ?>
+            <select id="setExtEnabled" name="ext_media_enabled" class="input" style="background:#FFFFFF">
+              <option value="0" <?= $extOn !== '1' ? 'selected' : '' ?>>Nonaktif — Simpan di Server Lokal</option>
+              <option value="1" <?= $extOn === '1' ? 'selected' : '' ?>>Aktif — Gunakan REST API Eksternal</option>
+            </select>
+          </div>
+
+          <div class="form-grid form-grid-2" style="align-items:end">
+            <div class="field">
+              <label for="setExtAuthType">Tipe Autentikasi</label>
+              <?php $extAuth = (string) old('ext_media_auth_type', $brand['ext_media_auth_type'] ?? 'bearer'); ?>
+              <select id="setExtAuthType" name="ext_media_auth_type" class="input" style="background:#FFFFFF">
+                <option value="bearer" <?= $extAuth === 'bearer' ? 'selected' : '' ?>>Bearer Token (Authorization)</option>
+                <option value="x-api-key" <?= $extAuth === 'x-api-key' ? 'selected' : '' ?>>Header X-API-Key</option>
+                <option value="none" <?= $extAuth === 'none' ? 'selected' : '' ?>>Tanpa Autentikasi</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="setExtField">Nama Field File Multipart</label>
+              <input
+                id="setExtField"
+                type="text"
+                name="ext_media_file_field"
+                maxlength="40"
+                placeholder="file"
+                value="<?= esc((string) old('ext_media_file_field', $brand['ext_media_file_field'] ?? 'file'), 'attr') ?>"
+                class="input"
+                style="background:#FFFFFF">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="setExtUploadUrl">Service Upload Image / Video (POST Multipart)</label>
+            <input
+              id="setExtUploadUrl"
+              type="url"
+              name="ext_media_upload_url"
+              placeholder="https://api.domain-anda.com/api/v1/media/upload"
+              value="<?= esc((string) old('ext_media_upload_url', $brand['ext_media_upload_url'] ?? ''), 'attr') ?>"
+              class="input"
+              style="background:#FFFFFF">
+            <span class="field-hint">Mengembalikan JSON dengan field <code>id</code> (atau <code>data.id</code>) dan/atau <code>url</code>.</span>
+          </div>
+
+          <div class="field">
+            <label for="setExtGetUrl">Service Tampil / GET Image / Video</label>
+            <input
+              id="setExtGetUrl"
+              type="url"
+              name="ext_media_get_url"
+              placeholder="https://api.domain-anda.com/api/v1/media/{id}"
+              value="<?= esc((string) old('ext_media_get_url', $brand['ext_media_get_url'] ?? ''), 'attr') ?>"
+              class="input"
+              style="background:#FFFFFF">
+            <span class="field-hint">Pakai placeholder <code>{id}</code>. Diteruskan lewat proxy aman <code>/m/ext/...</code> sehingga API Key tetap rahasia.</span>
+          </div>
+
+          <div class="form-grid" style="grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:end">
+            <div class="field">
+              <label for="setExtDeleteUrl">Service Hapus Image / Video</label>
+              <input
+                id="setExtDeleteUrl"
+                type="url"
+                name="ext_media_delete_url"
+                placeholder="https://api.domain-anda.com/api/v1/media/{id}"
+                value="<?= esc((string) old('ext_media_delete_url', $brand['ext_media_delete_url'] ?? ''), 'attr') ?>"
+                class="input"
+                style="background:#FFFFFF">
+            </div>
+            <div class="field">
+              <label for="setExtDelMethod">Metode Hapus</label>
+              <?php $extDelM = (string) old('ext_media_delete_method', $brand['ext_media_delete_method'] ?? 'DELETE'); ?>
+              <select id="setExtDelMethod" name="ext_media_delete_method" class="input" style="background:#FFFFFF">
+                <option value="DELETE" <?= $extDelM === 'DELETE' ? 'selected' : '' ?>>DELETE</option>
+                <option value="POST" <?= $extDelM === 'POST' ? 'selected' : '' ?>>POST</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="setExtApiKey">API Key / Bearer Token</label>
+            <div style="position:relative;display:flex;align-items:center">
+              <input
+                id="setExtApiKey"
+                type="password"
+                name="ext_media_api_key"
+                autocomplete="new-password"
+                placeholder="<?= ! empty($brand['ext_media_has_key']) ? '•••••••• (Tersimpan terenkripsi — kosongkan jika tidak diubah)' : 'Masukkan API Key atau Bearer Token...' ?>"
+                class="input"
+                style="background:#FFFFFF;padding-right:44px">
+              <button
+                type="button"
+                onclick="var el=document.getElementById('setExtApiKey');el.type=el.type==='password'?'text':'password';"
+                title="Tampilkan / sembunyikan token"
+                aria-label="Tampilkan atau sembunyikan token"
+                style="position:absolute;right:6px;width:32px;height:32px;border:none;background:transparent;color:var(--neutral-600);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <?php if (! empty($brand['ext_media_has_key'])): ?>
+              <label class="row" style="gap:6px;font-size:0.8125rem;margin-top:4px">
+                <input type="checkbox" name="ext_media_clear_key" value="1">
+                <span>Hapus API Key / Token tersimpan</span>
+              </label>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
+
       <div class="row-between" style="padding-top:4px">
         <button type="submit" class="btn btn-primary"><?= icon('check', 18) ?> Simpan Pengaturan Sistem</button>
       </div>

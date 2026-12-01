@@ -45,14 +45,40 @@ final class MediaService
 
         $this->writeWebp($main, $mainKey, 80);
         $this->writeWebp($thumb, $thumbKey, 70);
+        $sizeBytes = (int) filesize($this->path($mainKey));
+        $width     = imagesx($main);
+        $height    = imagesy($main);
+
+        // Jika REST API Eksternal Media Feed aktif di /settings, kirim file WebP ke server eksternal
+        $ext = new ExternalMediaClient();
+        if ($ext->isEnabled()) {
+            $upMain  = $ext->upload($this->path($mainKey), 'image/webp', basename($mainKey), $schoolId);
+            $extThumb = $upMain['thumb_key'];
+            if ($extThumb === null) {
+                $upThumb  = $ext->upload($this->path($thumbKey), 'image/webp', basename($thumbKey), $schoolId);
+                $extThumb = $upThumb['storage_key'];
+            }
+            @unlink($this->path($mainKey));
+            @unlink($this->path($thumbKey));
+
+            return [
+                'storage_key' => $upMain['storage_key'],
+                'thumb_key'   => $extThumb,
+                'mime_type'   => 'image/webp',
+                'size_bytes'  => $sizeBytes,
+                'width'       => $width,
+                'height'      => $height,
+                'duration_ms' => null,
+            ];
+        }
 
         return [
             'storage_key' => $mainKey,
             'thumb_key'   => $thumbKey,
             'mime_type'   => 'image/webp',
-            'size_bytes'  => filesize($this->path($mainKey)),
-            'width'       => imagesx($main),
-            'height'      => imagesy($main),
+            'size_bytes'  => $sizeBytes,
+            'width'       => $width,
+            'height'      => $height,
             'duration_ms' => null,
         ];
     }
@@ -90,11 +116,38 @@ final class MediaService
             $this->writeWebp($this->resize($this->load($poster->getTempName()), $this->cfg->thumbDimension * 2), $thumbKey, 70);
         }
 
+        $sizeBytes = (int) filesize($this->path($key));
+
+        // Jika REST API Eksternal Media Feed aktif di /settings, kirim video (& poster) ke server eksternal
+        $ext = new ExternalMediaClient();
+        if ($ext->isEnabled()) {
+            $upVid    = $ext->upload($this->path($key), $mime, basename($key), $schoolId);
+            $extThumb = $upVid['thumb_key'];
+            if ($thumbKey !== null && $extThumb === null && is_file($this->path($thumbKey))) {
+                $upThumb  = $ext->upload($this->path($thumbKey), 'image/webp', basename($thumbKey), $schoolId);
+                $extThumb = $upThumb['storage_key'];
+            }
+            @unlink($this->path($key));
+            if ($thumbKey !== null && is_file($this->path($thumbKey))) {
+                @unlink($this->path($thumbKey));
+            }
+
+            return [
+                'storage_key' => $upVid['storage_key'],
+                'thumb_key'   => $extThumb,
+                'mime_type'   => $mime,
+                'size_bytes'  => $sizeBytes,
+                'width'       => $width,
+                'height'      => $height,
+                'duration_ms' => $durationMs,
+            ];
+        }
+
         return [
             'storage_key' => $key,
             'thumb_key'   => $thumbKey,
             'mime_type'   => $mime,
-            'size_bytes'  => filesize($this->path($key)),
+            'size_bytes'  => $sizeBytes,
             'width'       => $width,
             'height'      => $height,
             'duration_ms' => $durationMs,
@@ -269,7 +322,15 @@ final class MediaService
 
     public function delete(?string $key): void
     {
-        if ($key !== null && $key !== '' && is_file($this->path($key))) {
+        if ($key === null || $key === '') {
+            return;
+        }
+        if (ExternalMediaClient::isExternalKey($key)) {
+            (new ExternalMediaClient())->delete($key);
+
+            return;
+        }
+        if (is_file($this->path($key))) {
             unlink($this->path($key));
         }
     }
@@ -302,6 +363,10 @@ final class MediaService
      */
     public function stream(string $key, int $exp, RequestInterface $request, ResponseInterface $response): ResponseInterface
     {
+        if (ExternalMediaClient::isExternalKey($key)) {
+            return (new ExternalMediaClient())->stream($key, $exp, $request, $response);
+        }
+
         $path = realpath($this->path($key));
         $root = realpath($this->root);
         if ($path === false || $root === false || ! str_starts_with($path, $root) || ! is_file($path)) {
@@ -320,12 +385,18 @@ final class MediaService
             default => 'application/octet-stream',
         };
 
+        $isDownload = $request->getGet('dl') === '1';
+        $ext        = strtolower(pathinfo($path, PATHINFO_EXTENSION)) ?: 'bin';
+        $disp       = $isDownload
+            ? 'attachment; filename="aktivitas-' . substr(md5($key), 0, 8) . '.' . $ext . '"'
+            : 'inline';
+
         $response->setHeader('Content-Type', $mime)
             ->setHeader('Accept-Ranges', 'bytes')
             ->setHeader('ETag', $etag)
             ->setHeader('Cache-Control', 'private, max-age=' . max(0, $exp - time()))
             ->setHeader('X-Content-Type-Options', 'nosniff')
-            ->setHeader('Content-Disposition', 'inline');
+            ->setHeader('Content-Disposition', $disp);
 
         if (trim($request->getHeaderLine('If-None-Match')) === $etag) {
             return $response->setStatusCode(304);

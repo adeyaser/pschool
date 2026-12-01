@@ -7,20 +7,21 @@
 **Dilarang**
 - Abstraksi spekulatif (factory, manager, helper) tanpa ≥2 pemakaian nyata.
 - Komentar yang mengulang kode (`// increment i`). Komentar hanya untuk *kenapa*.
-- Menelan error: `catch (e) {}` atau `catch` yang hanya `console.log`.
-- Tipe `any`, `dynamic`, `as unknown as`, atau `// @ts-ignore` tanpa alasan tertulis.
+- Menelan error tanpa alasan: `catch (\Throwable) {}` yang menyembunyikan kegagalan domain kritis.
+- Query SQL hasil konkatenasi string mentah (wajib Query Builder / prepared binding CI4).
+- Menyuntikkan data pengguna ke DOM memakai `innerHTML` (wajib `textContent` atau `esc()`).
 - Data/fungsi palsu di jalur produksi: `TODO: implement`, mock hardcode, `lorem ipsum`, `sleep()` untuk "simulasi".
-- Menambah dependensi untuk hal yang bisa dilakukan <20 baris.
+- Menambah dependensi Composer/CDN berat untuk hal yang bisa diselesaikan ringan di PHP/JS native.
 - Mengubah file yang tidak terkait tugas ("sekalian rapikan").
 - Menyalin pola yang sama 3x tanpa mengekstrak.
 - Nama kabur: `data`, `temp`, `handleStuff`, `utils2`.
 
 **Wajib**
-- Validasi input di batas sistem (DTO + skema), bukan di mana-mana.
-- Error bertipe dan dapat ditindaklanjuti; log berisi konteks (id, tenant), tanpa data pribadi.
-- Operasi uang: integer, transaksi DB, idempotensi, tes.
-- Setiap endpoint punya cek otorisasi eksplisit + tes penolakan.
-- Perubahan = diff kecil, satu tujuan, dengan tes.
+- Validasi input di lapisan Service (`App\Services\*`), bukan tersebar tanpa kendali.
+- Error bertipe (`DomainError`, `AccessDenied`) dan dapat ditindaklanjuti; log berisi konteks (`id`, `school_id`), tanpa data pribadi anak/wali.
+- Operasi uang: `BIGINT` rupiah, transaksi DB (`transStart`/`transComplete`), `ledger_entries`, idempotensi.
+- Setiap endpoint punya cek otorisasi eksplisit (`Access::*` + filter `auth:*` / `apiauth:*`) dan CSRF (kecuali API token/webhook/endpoint publik terproteksi token & rate-limit).
+- Perubahan = diff kecil, satu tujuan, lulus `php -l` dan verifikasi live/tes.
 
 ## 2. UI
 

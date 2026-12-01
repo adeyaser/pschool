@@ -19,13 +19,29 @@ class AuthController extends BaseController
         return view('auth/login', [
             'pageTitle'   => 'Masuk — PSchool',
             'activeTheme' => (new \App\Services\ThemeService())->resolve(null),
+            'captchaUri'  => \App\Libraries\Captcha::generate('login')['data_uri'],
         ]);
+    }
+
+    public function refreshCaptcha(): \CodeIgniter\HTTP\ResponseInterface
+    {
+        $scope = (string) ($this->request->getGet('scope') ?: 'login');
+        $cap   = \App\Libraries\Captcha::generate($scope);
+
+        return $this->response
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+            ->setJSON(['ok' => true, 'data_uri' => $cap['data_uri']]);
     }
 
     public function login(): RedirectResponse
     {
         $login    = (string) $this->request->getPost('login');
         $password = (string) $this->request->getPost('password');
+        $captcha  = (string) $this->request->getPost('captcha');
+
+        if (! \App\Libraries\Captcha::verify('login', $captcha)) {
+            return redirect()->back()->withInput()->with('error', 'Jawaban CAPTCHA belum sesuai atau sudah kedaluwarsa. Silakan coba lagi.');
+        }
 
         if (trim($login) === '' || $password === '') {
             return redirect()->back()->withInput()->with('error', 'Masukkan email/nomor HP dan kata sandi.');

@@ -22,10 +22,20 @@ class LiveChatController extends BaseController
 
     public function publicStart(): ResponseInterface
     {
+        $rateKey = 'lc_start_' . md5((string) $this->request->getIPAddress());
+        $hits    = (int) (cache($rateKey) ?? 0);
+        if ($hits >= 8) {
+            return $this->response->setStatusCode(429)->setJSON([
+                'ok'      => false,
+                'message' => 'Terlalu banyak sesi chat baru dari jaringan Anda. Coba lagi beberapa menit lagi.',
+            ]);
+        }
+
         try {
             $payload = $this->request->getJSON(true);
             $input   = is_array($payload) ? $payload : $this->request->getPost();
             $data    = (new LiveChatService())->startSession($input);
+            cache()->save($rateKey, $hits + 1, 600);
 
             return $this->response->setJSON(['ok' => true, 'data' => $data]);
         } catch (DomainError $e) {
@@ -47,6 +57,15 @@ class LiveChatController extends BaseController
 
     public function publicSend(): ResponseInterface
     {
+        $rateKey = 'lc_send_' . md5((string) $this->request->getIPAddress());
+        $hits    = (int) (cache($rateKey) ?? 0);
+        if ($hits >= 30) {
+            return $this->response->setStatusCode(429)->setJSON([
+                'ok'      => false,
+                'message' => 'Pengiriman pesan terlalu cepat. Tunggu sebentar lalu coba lagi.',
+            ]);
+        }
+
         try {
             $payload = $this->request->getJSON(true);
             $input   = is_array($payload) ? $payload : $this->request->getPost();
@@ -54,6 +73,7 @@ class LiveChatController extends BaseController
                 (string) ($input['token'] ?? ''),
                 (string) ($input['body'] ?? '')
             );
+            cache()->save($rateKey, $hits + 1, 60);
 
             return $this->response->setJSON(['ok' => true, 'data' => $data]);
         } catch (DomainError $e) {

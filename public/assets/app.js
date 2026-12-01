@@ -657,55 +657,130 @@
     }
   });
 
-  /* ---- 8. Registrasi Push Notification FCM Web (bila diaktifkan di .env) ---- */
+  /* ---- 8. Registrasi & Listener Push Notification FCM Web (Foreground + Background) ---- */
   const enablePushBtn = document.getElementById('enableFcmPushBtn');
-  if (enablePushBtn) {
-    enablePushBtn.addEventListener('click', async () => {
-      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-        showSnack('Browser perangkat ini belum mendukung Web Push.');
-        return;
-      }
-      const perm = await Notification.requestPermission();
+  let fcmReadyPromise = null;
+
+  async function initFcmWeb(interactive) {
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+      if (interactive) showSnack('Browser perangkat ini belum mendukung Web Push.');
+      return null;
+    }
+    if (!cfg.fcmWeb || !cfg.fcmWeb.apiKey) {
+      if (interactive) showSnack('Izin browser aktif. Isi kunci FCM Web di .env untuk menerima push jarak jauh.');
+      return null;
+    }
+
+    let perm = Notification.permission;
+    if (perm !== 'granted') {
+      if (!interactive) return null;
+      perm = await Notification.requestPermission();
       if (perm !== 'granted') {
         showSnack('Izin notifikasi belum diberikan pada pengaturan browser.');
-        return;
+        return null;
       }
-      if (!cfg.fcmWeb || !cfg.fcmWeb.apiKey) {
-        showSnack('Izin browser aktif. Isi kunci FCM Web di .env untuk menerima push jarak jauh.');
-        return;
-      }
-      try {
-        enablePushBtn.disabled = true;
+    }
+
+    if (!fcmReadyPromise) {
+      fcmReadyPromise = (async () => {
         await loadScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
         await loadScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
-        window.firebase.initializeApp({
-          apiKey: cfg.fcmWeb.apiKey,
-          authDomain: cfg.fcmWeb.authDomain,
-          projectId: cfg.fcmWeb.projectId,
-          messagingSenderId: cfg.fcmWeb.senderId,
-          appId: cfg.fcmWeb.appId
-        });
-        const swReg = await navigator.serviceWorker.register(cfg.fcmSwUrl);
-        const token = await window.firebase.messaging().getToken({
-          vapidKey: cfg.fcmWeb.vapidKey,
-          serviceWorkerRegistration: swReg
-        });
-        if (token) {
-          const fd = new URLSearchParams({ fcm_token: token, platform: 'web' });
-          if (cfg.csrfName && cfg.csrfHash) fd.set(cfg.csrfName, cfg.csrfHash);
-          await fetch(cfg.deviceRegisterUrl, {
-            method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            body: fd
+        if (!window.firebase.apps || window.firebase.apps.length === 0) {
+          window.firebase.initializeApp({
+            apiKey: cfg.fcmWeb.apiKey,
+            authDomain: cfg.fcmWeb.authDomain,
+            projectId: cfg.fcmWeb.projectId,
+            messagingSenderId: cfg.fcmWeb.senderId,
+            appId: cfg.fcmWeb.appId
           });
-          localStorage.setItem('ps_web_fcm_token', token);
-          showSnack('Notifikasi push berhasil diaktifkan pada perangkat ini.');
         }
+        const swReg = await navigator.serviceWorker.register(cfg.fcmSwUrl);
+        const messaging = window.firebase.messaging();
+
+        // Tampilkan notifikasi saat tab sedang terbuka di foreground
+        messaging.onMessage((payload) => {
+          const n = (payload && payload.notification) ? payload.notification : {};
+          const title = n.title || 'Notifikasi Baru';
+          const body = n.body || '';
+          const link = (payload && payload.data && payload.data.link) ? payload.data.link : '';
+
+          showSnack(title + (body ? ' — ' + body : ''));
+          if (Notification.permission === 'granted') {
+            try {
+              const notif = new Notification(title, {
+                body: body,
+                icon: (cfg.icon192Url || './assets/icons/icon-192.png')
+              });
+              if (link) {
+                notif.onclick = () => {
+                  window.focus();
+                  window.location.href = link;
+                  notif.close();
+                };
+              }
+            } catch (_) {
+              if (swReg && swReg.showNotification) {
+                swReg.showNotification(title, { body: body, data: { link: link } }).catch(() => {});
+              }
+            }
+          }
+        });
+
+        return { swReg, messaging };
+      })().catch((err) => {
+        fcmReadyPromise = null;
+        throw err;
+      });
+    }
+
+    const { swReg, messaging } = await fcmReadyPromise;
+    const token = await messaging.getToken({
+      vapidKey: cfg.fcmWeb.vapidKey,
+      serviceWorkerRegistration: swReg
+    });
+
+    if (token) {
+      const prev = localStorage.getItem('ps_web_fcm_token') || '';
+      if (interactive || token !== prev) {
+        const fd = new URLSearchParams({ fcm_token: token, platform: 'web' });
+        if (cfg.csrfName && cfg.csrfHash) fd.set(cfg.csrfName, cfg.csrfHash);
+        const res = await fetch(cfg.deviceRegisterUrl, {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          body: fd
+        });
+        if (res.ok) {
+          localStorage.setItem('ps_web_fcm_token', token);
+        }
+      }
+      if (enablePushBtn) {
+        enablePushBtn.textContent = '✓ Notifikasi Push Aktif di Perangkat Ini';
+      }
+      if (interactive) {
+        showSnack('Notifikasi push berhasil diaktifkan pada perangkat ini.');
+      }
+    }
+
+    return token;
+  }
+
+  if (enablePushBtn) {
+    enablePushBtn.addEventListener('click', async () => {
+      try {
+        enablePushBtn.disabled = true;
+        await initFcmWeb(true);
       } catch (_) {
         showSnack('Gagal mendaftarkan token FCM. Periksa konfigurasi Firebase.');
       } finally {
         enablePushBtn.disabled = false;
       }
+    });
+  }
+
+  // Aktifkan listener foreground & sinkronisasi token otomatis bila izin browser sudah granted
+  if (cfg.fcmWeb && cfg.fcmWeb.apiKey && 'Notification' in window && Notification.permission === 'granted') {
+    window.addEventListener('load', () => {
+      initFcmWeb(false).catch(() => {});
     });
   }
 

@@ -21,18 +21,19 @@ $tData     = $activeTheme ?? ['active' => false, 'palette_key' => 'default', 'pa
 $tActive   = ! empty($tData['active']);
 $tPal      = $tData['palette'] ?? [];
 $tEvent    = $tData['event'] ?? null;
-$tStripe   = $tActive ? (string) ($tPal['stripe'] ?? '') : '';
-$tBgUrl    = $tActive ? ($tData['bg_image_url'] ?? null) : null;
-$tBgOp     = number_format(min(0.60, max(0.36, (((int) ($tData['bg_opacity'] ?? 22)) * 2.2) / 100)), 2, '.', '');
+$hasTheme  = $tPal !== [];
+$tStripe   = (string) ($tPal['stripe'] ?? '');
+$tBgUrl    = $tData['bg_image_url'] ?? null;
+$tBgOp     = number_format(min(0.60, max(0.24, (((int) ($tData['bg_opacity'] ?? 22)) * 2.0) / 100)), 2, '.', '');
 
-// Bila Tema Hari Nasional sedang aktif, warna landing page otomatis mengikuti palet Hari Besar tersebut.
-$astPri    = $tActive && ! empty($tPal['primary_600']) ? $tPal['primary_600'] : ($astra['primary_color'] ?? '#2F6F6B');
-$astPriD   = $tActive && ! empty($tPal['primary_700']) ? $tPal['primary_700'] : '';
-$astAcc    = $tActive && ! empty($tPal['accent_500'])  ? $tPal['accent_500']  : ($astra['accent_color'] ?? '#E08E2B');
-$astTint   = $tActive && ! empty($tPal['primary_50'])  ? $tPal['primary_50']  : ($astra['surface_tint'] ?? '#F6F8F8');
-$astInk    = $tActive && ! empty($tPal['text_primary'])    ? $tPal['text_primary']    : '#1C2226';
-$astMuted  = $tActive && ! empty($tPal['text_secondary'])  ? $tPal['text_secondary']  : '#58646B';
-$astOnPri  = $tActive && ! empty($tPal['text_on_primary']) ? $tPal['text_on_primary'] : '#FFFFFF';
+// Seluruh palet template yang ditetapkan pada /themes (Default, Hari Nasional, maupun Pratinjau) otomatis diterapkan pada Landing Page.
+$astPri    = $hasTheme && ! empty($tPal['primary_600'])     ? $tPal['primary_600']     : ($astra['primary_color'] ?? '#2F6F6B');
+$astPriD   = $hasTheme && ! empty($tPal['primary_700'])     ? $tPal['primary_700']     : '';
+$astAcc    = $hasTheme && ! empty($tPal['accent_500'])      ? $tPal['accent_500']      : ($astra['accent_color'] ?? '#E08E2B');
+$astTint   = $hasTheme && ! empty($tPal['primary_50'])      ? $tPal['primary_50']      : ($astra['surface_tint'] ?? '#F6F8F8');
+$astInk    = $hasTheme && ! empty($tPal['text_primary'])    ? $tPal['text_primary']    : '#1C2226';
+$astMuted  = $hasTheme && ! empty($tPal['text_secondary'])  ? $tPal['text_secondary']  : '#58646B';
+$astOnPri  = $hasTheme && ! empty($tPal['text_on_primary']) ? $tPal['text_on_primary'] : '#FFFFFF';
 
 $hero    = $sec['hero'];
 $mont    = $sec['montessori'];
@@ -53,7 +54,7 @@ $aboutHighlights = array_values(array_filter(array_map('trim', explode("\n", (st
 $missionLines    = array_values(array_filter(array_map('trim', explode("\n", (string) ($vm['meta']['missions'] ?? '')))));
 
 $cssVars = sprintf(
-    '--ast-container:%spx;--ast-primary:%s;--ast-primary-d:%s;--ast-accent:%s;--ast-tint:%s;--ast-ink:%s;--ast-muted:%s;--ast-on-primary:%s;--ast-radius:%dpx;',
+    '--ast-container:%spx;--ast-primary:%s;--ast-primary-d:%s;--ast-accent:%s;--ast-tint:%s;--ast-ink:%s;--ast-muted:%s;--ast-on-primary:%s;--primary-600:%s;--on-primary:%s;--ast-radius:%dpx;',
     $astWidth,
     esc($astPri, 'attr'),
     $astPriD !== '' ? esc($astPriD, 'attr') : 'color-mix(in srgb, ' . esc($astPri, 'attr') . ' 82%, #000000)',
@@ -61,6 +62,8 @@ $cssVars = sprintf(
     esc($astTint, 'attr'),
     esc($astInk, 'attr'),
     esc($astMuted, 'attr'),
+    esc($astOnPri, 'attr'),
+    esc($astPri, 'attr'),
     esc($astOnPri, 'attr'),
     $astRadius
 );
@@ -686,5 +689,6 @@ if ($branches !== []) {
     })();
   </script>
   <?= view('partials/live_chat_widget', ['appBrand' => $brand]) ?>
+  <?= view('partials/pwa_install_banner', ['appBrand' => $brand]) ?>
 </body>
 </html>

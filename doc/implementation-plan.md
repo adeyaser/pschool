@@ -1,21 +1,21 @@
-# Implementation Plan
+# Implementation Plan — PSchool
 
-## 1. Keputusan Teknis (usulan)
+## 1. Keputusan Teknis (Implementasi Aktual)
 
-| Lapisan | Pilihan | Alasan |
+| Lapisan | Implementasi Aktual | Alasan |
 |---|---|---|
-| Mobile | Flutter (Android dulu, iOS fase 2) | Satu basis kode, performa baik, offline-friendly |
-| Web admin | Next.js + TypeScript | Dasbor admin/yayasan |
-| Backend | NestJS (TypeScript), REST + OpenAPI | Modular, tipe kuat |
-| Database | PostgreSQL 16 | Relasional, RLS untuk multi-tenant |
-| Cache/Queue | Redis + BullMQ | Pengingat invoice, webhook, notifikasi |
-| Storage | S3-compatible (R2/S3) + CDN | Foto/video, signed URL |
-| Pembayaran | Xendit atau Midtrans (abstraksi provider) | VA, QRIS, e-wallet, webhook |
-| Push | Firebase Cloud Messaging | Standar Android |
-| Observability | Sentry + OpenTelemetry + log terstruktur | Deteksi crash & bug dini |
-| CI/CD | GitHub Actions, Docker, staging + prod | |
+| Web & PWA Mobile | CodeIgniter 4 Views + Responsive CSS/JS + Service Worker (`sw.js`) + PWA Install Banner | Satu basis kode ringan, nyaman di HP Android/iPhone & PC, mendukung mode offline & 1-klik install |
+| Backend & API | **CodeIgniter 4.7.6 (PHP 8.2–8.5)**, Modular Services + REST API `/api/v1/*` (OpenAPI 3.1.0) | Stabil di Apache/Hostinger shared hosting maupun VPS, siap untuk klien mobile |
+| Database | **MySQL / MariaDB 10.11 (InnoDB)**, UUID v7 `CHAR(36) ascii_bin`, `BIGINT` rupiah | Relasional kuat, kompatibel luas dengan hosting produksi (Hostinger) |
+| Isolasi Tenant | `App\Services\Access` (RBAC `owner`/`admin`/`teacher`/`parent` + `school_id` & `guardianships`) | Penegakan isolasi multi-cabang & privasi wali konsisten di setiap service |
+| Storage Media | Penyimpanan privat `writable/uploads/` + GD WebP bebas EXIF + Signed URL HMAC (`/m/...`, ≤15 mnt) + HTTP Range `206` | Hemat kuota, anti-hotlink, patuh privasi foto anak |
+| Pembayaran | `MidtransGateway` (Snap + SHA-512 webhook) + verifikasi manual + `ledger_entries` | VA, QRIS, e-wallet, kuitansi cetak/PDF, rekonsiliasi atomik |
+| Pelaporan | **WebDataRocks Interactive Pivot** (`/reports`, 4 dataset + identitas cabang + keterangan komponen + ekspor `.xlsx`) | Analisis lintas cabang fleksibel tanpa biaya lisensi |
+| Push Notification | **Firebase Cloud Messaging (FCM HTTP v1)** (`FcmClient` JWT RS256 + `firebase-messaging-sw.js`) | Notifikasi real-time tanpa library berat |
+| CRM & Komunikasi | **PDB / PPDB CRM** (`/pdb`, `/pdb-online`) + **Live Chat Native** (`/live-chat`) + **CAPTCHA SVG Mandiri** | 100% di dalam dashboard PSchool, anti SQLi/XSS/spam, patuh UU PDP |
+| Deployment | Apache / LiteSpeed (Hostinger `https://cliper.kalibaru.my.id/`) + PHPUnit (`pschool_test`) | Biaya operasional rendah, performa Lighthouse optimal |
 
-Arsitektur: **modular monolith** dulu. Pisahkan jadi layanan hanya bila ada bukti kebutuhan.
+Arsitektur: **modular monolith** berbasis Service Layer (`app/Services/*`).
 
 ## 2. Fase & Timeline (estimasi tim 5 orang: 2 mobile, 2 backend, 1 desain/QA)
 
@@ -90,3 +90,14 @@ Total ±20 minggu untuk MVP.
 ## 7. Definition of Done
 
 Kode ter-review, tes lulus, tanpa temuan keamanan tinggi, dokumentasi API diperbarui, dipantau di staging, disetujui PM.
+
+
+---
+
+## Status Penyelesaian Implementasi Aktual (`v1.6.5`)
+
+- [x] **M1 — Fondasi & Keamanan**: CodeIgniter 4.7.6, RBAC multi-cabang (`Access`), 17 migrasi (`000001`–`000017`), login + toggle sandi + CAPTCHA SVG mandiri, REST API v1 + OpenAPI 3.1.0, PWA manifest + `sw.js` + Mobile Install Banner.
+- [x] **M2 — Operasional Sekolah**: CRUD cabang, kelas, siswa (catatan kesehatan terenkripsi), akun staf/wali, absensi harian (termasuk antrean offline guru), pengajuan izin/sakit, milestone anak, komunikasi 2 arah wali–guru, & hak privasi UU PDP.
+- [x] **M3 — Feed Aktivitas Interaktif**: upload & kompresi WebP/video/PDF, izin foto (`photo_consent`), server-side infinite scroll per 3 item, jumlah dilihat saat buka detail, komentar gaya Facebook, reaksi Love/Like + popup daftar penyuka + push FCM.
+- [x] **M4 — Keuangan & Pelaporan**: tagihan/invoice, Midtrans Snap + webhook idempoten, verifikasi manual, buku besar `ledger_entries`, kuitansi, serta **WebDataRocks Pivot Reporting** (4 dataset + identitas cabang + keterangan komponen + ekspor Excel).
+- [x] **M5 — Company Profile, Tema, CRM PDB, & Live Chat**: Landing Page publik Astra + CMS (`/cms`), Tema Hari Nasional + Tema Default sinkron Landing Page (`/themes`), **CRM PDB / PPDB** (`/pdb`) + **PDB Online** (`/pdb-online`) + konversi resmi ke siswa aktif, **Live Chat Native** (`/live-chat`) + 1-klik Lead PDB + hardening anti SQLi/XSS/rate-limit, serta integrasi penuh **Firebase FCM HTTP v1** (`fcm_sunkids`).

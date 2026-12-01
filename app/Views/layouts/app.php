@@ -438,6 +438,7 @@ $inlineVars  = sprintf(
         'attSaveUrl'        => site_url('attendance/save'),
         'deviceRegisterUrl' => site_url('devices/register'),
         'fcmSwUrl'          => site_url('firebase-messaging-sw.js'),
+        'icon192Url'        => $brand['icon_192_url'],
         'csrfName'          => csrf_token(),
         'csrfHeader'        => config('Security')->headerName,
         'csrfHash'          => csrf_hash(),
@@ -483,5 +484,6 @@ $inlineVars  = sprintf(
       })();
     </script>
   <?php endif; ?>
+  <?= view('partials/pwa_install_banner', ['appBrand' => $brand, 'aboveDock' => true]) ?>
 </body>
 </html>

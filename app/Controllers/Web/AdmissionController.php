@@ -148,6 +148,7 @@ class AdmissionController extends BaseController
             'activeTheme' => (new \App\Services\ThemeService())->resolve(null),
             'branches'    => $svc->listPublicBranches(),
             'programs'    => AdmissionService::PROGRAMS,
+            'captchaUri'  => \App\Libraries\Captcha::generate('pdb')['data_uri'],
         ]);
     }
 
@@ -156,6 +157,10 @@ class AdmissionController extends BaseController
      */
     public function publicSubmit(): RedirectResponse
     {
+        if (! \App\Libraries\Captcha::verify('pdb', (string) $this->request->getPost('captcha'))) {
+            return redirect()->back()->withInput()->with('error', 'Jawaban CAPTCHA belum sesuai atau sudah kedaluwarsa. Silakan coba lagi.');
+        }
+
         try {
             $res = (new AdmissionService())->publicRegister($this->request->getPost());
 

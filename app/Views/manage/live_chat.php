@@ -242,11 +242,23 @@
             function renderMessages(msgs) {
               if (!box || !Array.isArray(msgs)) return;
               var atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
-              box.innerHTML = msgs.map(function (m) {
+              box.textContent = '';
+              msgs.forEach(function (m) {
                 var cls = m.sender_type === 'admin' ? 'admin' : (m.sender_type === 'system' ? 'system' : 'visitor');
-                var meta = cls === 'system' ? '' : '<div class="lc-meta">' + escHtml(m.sender_name) + ' · ' + escHtml((m.created_at || '').slice(11, 16)) + '</div>';
-                return '<div class="lc-bubble lc-bubble--' + cls + '">' + meta + '<div>' + escHtml(m.body) + '</div></div>';
-              }).join('');
+                var wrap = document.createElement('div');
+                wrap.className = 'lc-bubble lc-bubble--' + cls;
+                if (cls !== 'system') {
+                  var meta = document.createElement('div');
+                  meta.className = 'lc-meta';
+                  meta.textContent = String(m.sender_name || '') + ' · ' + String(m.created_at || '').slice(11, 16);
+                  wrap.appendChild(meta);
+                }
+                var bodyEl = document.createElement('div');
+                bodyEl.style.whiteSpace = 'pre-wrap';
+                bodyEl.textContent = String(m.body || '');
+                wrap.appendChild(bodyEl);
+                box.appendChild(wrap);
+              });
               if (atBottom) box.scrollTop = box.scrollHeight;
             }
 

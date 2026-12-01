@@ -60,9 +60,25 @@ class Pschool extends BaseConfig
     // Feed
     public int $feedPageSize = 10;
 
+    public function fcmServiceAccountFullPath(): string
+    {
+        $path = trim($this->fcmServiceAccountPath);
+        if ($path === '') {
+            return '';
+        }
+        if (is_file($path)) {
+            return $path;
+        }
+        $fromRoot = ROOTPATH . ltrim($path, '/\\');
+
+        return is_file($fromRoot) ? $fromRoot : $path;
+    }
+
     public function fcmEnabled(): bool
     {
-        return $this->fcmProjectId !== '' && $this->fcmServiceAccountPath !== '' && is_file($this->fcmServiceAccountPath);
+        $full = $this->fcmServiceAccountFullPath();
+
+        return $this->fcmProjectId !== '' && $full !== '' && is_file($full);
     }
 
     public function fcmWebEnabled(): bool

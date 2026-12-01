@@ -136,11 +136,14 @@ $lcBranches = (new \App\Services\AdmissionService())->listPublicBranches();
 
 <section class="ps-lc-panel" id="psLcPanel" aria-label="Live Chat <?= esc($lcBrand['app_name'], 'attr') ?>">
   <header class="ps-lc-head">
-    <div>
+    <div style="min-width:0;flex:1">
       <div style="font-weight:700;font-size:0.9375rem">Live Chat <?= esc($lcBrand['app_name']) ?></div>
       <div style="font-size:0.75rem;opacity:0.9">Langsung terhubung ke Admin Sekolah</div>
     </div>
-    <button type="button" class="ps-lc-head-close" id="psLcClose" aria-label="Tutup Live Chat">&times;</button>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <button type="button" id="psLcNewBtn" title="Mulai percakapan baru" style="display:none;background:rgba(255,255,255,0.2);border:none;color:inherit;height:28px;padding:0 9px;border-radius:6px;font-family:inherit;font-size:0.75rem;font-weight:700;cursor:pointer;white-space:nowrap">+ New Chat</button>
+      <button type="button" class="ps-lc-head-close" id="psLcClose" aria-label="Tutup Live Chat">&times;</button>
+    </div>
   </header>
 
   <div class="ps-lc-body" id="psLcStartWrap">
@@ -183,6 +186,7 @@ $lcBranches = (new \App\Services\AdmissionService())->listPublicBranches();
   var fab       = document.getElementById('psLcFab');
   var panel     = document.getElementById('psLcPanel');
   var closeBtn  = document.getElementById('psLcClose');
+  var newBtn    = document.getElementById('psLcNewBtn');
   var startWrap = document.getElementById('psLcStartWrap');
   var startForm = document.getElementById('psLcStartForm');
   var startErr  = document.getElementById('psLcStartErr');
@@ -200,15 +204,41 @@ $lcBranches = (new \App\Services\AdmissionService())->listPublicBranches();
     }).replace(/\n/g, '<br>');
   }
 
+  function showStartUI() {
+    if (timer) { clearInterval(timer); timer = null; }
+    token = '';
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    if (startForm) startForm.reset();
+    if (startErr) startErr.style.display = 'none';
+    if (newBtn) newBtn.style.display = 'none';
+    chatWrap.innerHTML      = '';
+    chatWrap.style.display  = 'none';
+    sendForm.style.display  = 'none';
+    startWrap.style.display = 'flex';
+  }
+
   function showChatUI(msgs) {
     startWrap.style.display = 'none';
     chatWrap.style.display  = 'flex';
     sendForm.style.display  = 'flex';
-    chatWrap.innerHTML = (msgs || []).map(function (m) {
+    if (newBtn) newBtn.style.display = 'inline-flex';
+    chatWrap.textContent = '';
+    (msgs || []).forEach(function (m) {
       var cls = m.sender_type === 'visitor' ? 'visitor' : (m.sender_type === 'system' ? 'system' : 'admin');
-      var head = cls === 'system' ? '' : '<div style="font-size:0.6875rem;opacity:0.75;margin-bottom:2px">' + esc(m.sender_name) + '</div>';
-      return '<div class="ps-lc-msg ps-lc-msg--' + cls + '">' + head + esc(m.body) + '</div>';
-    }).join('');
+      var wrap = document.createElement('div');
+      wrap.className = 'ps-lc-msg ps-lc-msg--' + cls;
+      if (cls !== 'system') {
+        var head = document.createElement('div');
+        head.style.cssText = 'font-size:0.6875rem;opacity:0.75;margin-bottom:2px';
+        head.textContent = String(m.sender_name || '');
+        wrap.appendChild(head);
+      }
+      var bodyEl = document.createElement('div');
+      bodyEl.style.whiteSpace = 'pre-wrap';
+      bodyEl.textContent = String(m.body || '');
+      wrap.appendChild(bodyEl);
+      chatWrap.appendChild(wrap);
+    });
     chatWrap.scrollTop = chatWrap.scrollHeight;
   }
 
@@ -220,8 +250,7 @@ $lcBranches = (new \App\Services\AdmissionService())->listPublicBranches();
         if (j && j.ok && j.data) {
           showChatUI(j.data.messages);
         } else if (j && !j.ok) {
-          token = '';
-          try { localStorage.removeItem(KEY); } catch (e) {}
+          showStartUI();
         }
       })
       .catch(function () {});
@@ -242,6 +271,13 @@ $lcBranches = (new \App\Services\AdmissionService())->listPublicBranches();
 
   fab.addEventListener('click', function () { toggle(); });
   closeBtn.addEventListener('click', function () { toggle(false); });
+  if (newBtn) {
+    newBtn.addEventListener('click', function () {
+      if (confirm('Mulai percakapan baru? Riwayat chat sebelumnya tetap tersimpan di Admin.')) {
+        showStartUI();
+      }
+    });
+  }
 
   startForm.addEventListener('submit', function (e) {
     e.preventDefault();

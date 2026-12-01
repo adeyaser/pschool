@@ -1,10 +1,15 @@
-# Database Design (PostgreSQL 16)
+# Database Design — PSchool (MySQL / MariaDB 10.11 InnoDB)
+
+> **Catatan Implementasi Aktual:** Rancangan awal berbasis PostgreSQL 16 telah diadaptasi penuh ke **MySQL / MariaDB 10.11 InnoDB** (`utf8mb4_unicode_ci`) dengan **17 file migrasi (`000001`–`000017`, 46 tabel aktif)** pada skema `pschool`.
+> - UUID v7 disimpan sebagai `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin` (dibuat di aplikasi via `App\Libraries\Uuid::v7()`).
+> - Timestamp menggunakan `DATETIME` (selalu UTC, `app.appTimezone = UTC`).
+> - Isolasi multi-tenant ditegakkan di lapisan query melalui `App\Services\Access` (`scopeSchool`, `assertSchool`, `scopeStudents`).
 
 ## Prinsip
-- **Multi-tenant:** semua tabel bisnis punya `school_id`; Row-Level Security (RLS) aktif.
-- UUID v7 sebagai primary key, `timestamptz` UTC, soft delete via `deleted_at`.
-- Uang disimpan dalam **integer rupiah** (`bigint`), tanpa desimal.
-- Data pribadi anak: minimisasi, enkripsi kolom sensitif, jejak audit.
+- **Multi-tenant:** semua tabel bisnis punya `school_id` dengan isolasi ketat per cabang (`Access`).
+- UUID v7 sebagai primary key, `DATETIME` UTC, soft delete via `deleted_at`.
+- Uang disimpan dalam **integer rupiah** (`BIGINT`), tanpa desimal.
+- Data pribadi anak: minimisasi, enkripsi kolom sensitif (`students.notes_encrypted`), jejak audit (`audit_logs`).
 
 ## ERD (ringkas)
 
@@ -261,3 +266,22 @@ CREATE POLICY tenant_isolation ON posts
 - Media tidak pernah publik; akses via signed URL ≤15 menit.
 - Penghapusan data: anonimisasi `students`, hapus media, simpan ledger sesuai kewajiban pajak/akuntansi.
 - Retensi: audit log 2 tahun, webhook payload 90 hari.
+
+
+---
+
+## Modul & Tabel Tambahan Implementasi Aktual (`000006` s.d. `000017`)
+
+Selain skema inti di atas (`000001`–`000005`), proyek **PSchool** menambahkan tabel-tabel operasional berikut:
+
+| Migrasi | Tabel / Kolom | Fungsi Utama |
+|---|---|---|
+| `000006` | `milestones`, `message_threads`, `message_items`, `privacy_requests`, `notification_preferences`, `otp_codes` | Milestone perkembangan anak, pesan dua arah wali–guru, hak privasi UU PDP, preferensi notifikasi |
+| `000007`–`000010` | `theme_palettes`, `national_days`, `theme_overrides` | Tema adaptif Hari Nasional, palet warna & font kustom, gambar latar WebP |
+| `000011` | `app_settings` | Branding sistem (nama, tagline, logo, favicon, WhatsApp kunjungan, `default_theme_palette`) |
+| `000012` | `cms_sections`, `cms_items` | CMS Landing Page Company Profile standar WordPress Astra (`/`, `/cms`) |
+| `000013` | `admission_leads`, `admission_activities` | CRM PDB / PPDB (`lead` → `contacted` → `opportunity` → `application` → `payment` → `enrolled` / `lost`) + konversi atomik menjadi siswa aktif |
+| `000014` | `live_chat_sessions`, `live_chat_messages` | Live Chat Native PSchool (widget publik + inbox balas langsung Admin + 1-klik jadi Lead PDB) |
+| `000015` | `posts.view_count`, `post_comments` | Jumlah dilihat (bertambah saat buka detail `/feed/{id}`) & komentar posting aktivitas |
+| `000016` | `post_likes` | Reaksi Love / Like per posting (`PRIMARY KEY (post_id, user_id)`) + popup daftar penyuka |
+| `000017` | `post_comment_likes` | Reaksi Love / Like per komentar (`PRIMARY KEY (comment_id, user_id)`) + popup daftar penyuka |

@@ -99,17 +99,69 @@ $tVars   = sprintf(
 
         <div class="field">
           <label for="passwordInput">Kata Sandi</label>
-          <input
-            id="passwordInput"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            class="input">
+          <div style="position:relative;display:flex;align-items:center">
+            <input
+              id="passwordInput"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              class="input"
+              style="padding-right:44px">
+            <button
+              type="button"
+              id="togglePasswordBtn"
+              aria-label="Tampilkan kata sandi"
+              aria-pressed="false"
+              title="Tampilkan / sembunyikan kata sandi"
+              style="position:absolute;right:6px;width:34px;height:34px;border:none;background:transparent;color:var(--neutral-600);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border-radius:6px">
+              <svg id="eyeOpenIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="eyeOffIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="loginCaptchaInput">Verifikasi Keamanan (CAPTCHA)</label>
+          <div class="row" style="gap:8px;align-items:center">
+            <img id="loginCaptchaImg" src="<?= esc($captchaUri ?? '', 'attr') ?>" alt="Kode CAPTCHA" width="176" height="48" style="border:1px solid var(--neutral-200);border-radius:6px;background:#F1F5F9;flex-shrink:0">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="refreshCaptcha('login','loginCaptchaImg','loginCaptchaInput')" title="Ganti soal CAPTCHA" aria-label="Ganti soal CAPTCHA">&#8635;</button>
+            <input id="loginCaptchaInput" name="captcha" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off" required class="input" placeholder="Hasil" style="min-width:80px;flex:1">
+          </div>
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">Masuk</button>
       </form>
+      <script>
+        (function () {
+          var pwd = document.getElementById('passwordInput');
+          var btn = document.getElementById('togglePasswordBtn');
+          var eyeOpen = document.getElementById('eyeOpenIcon');
+          var eyeOff  = document.getElementById('eyeOffIcon');
+          if (pwd && btn) {
+            btn.addEventListener('click', function () {
+              var showing = pwd.type === 'text';
+              pwd.type = showing ? 'password' : 'text';
+              btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+              btn.setAttribute('aria-label', showing ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi');
+              if (eyeOpen) eyeOpen.style.display = showing ? '' : 'none';
+              if (eyeOff)  eyeOff.style.display  = showing ? 'none' : '';
+            });
+          }
+        })();
+        function refreshCaptcha(scope, imgId, inputId) {
+          fetch(<?= json_encode(site_url('captcha/refresh'), JSON_UNESCAPED_SLASHES) ?> + '?scope=' + encodeURIComponent(scope))
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              if (j && j.ok && j.data_uri) {
+                var img = document.getElementById(imgId);
+                if (img) img.src = j.data_uri;
+                var inp = document.getElementById(inputId);
+                if (inp) { inp.value = ''; inp.focus(); }
+              }
+            }).catch(function () {});
+        }
+      </script>
 
       <div style="border-top:1px solid var(--neutral-200);padding-top:12px" class="stack">
         <div style="text-align:center;font-size:0.8125rem;color:var(--neutral-600)">
@@ -165,5 +217,6 @@ $tVars   = sprintf(
   </script>
   <script src="<?= asset('assets/app.js') ?>" defer></script>
   <?= view('partials/live_chat_widget', ['appBrand' => $brand]) ?>
+  <?= view('partials/pwa_install_banner', ['appBrand' => $brand]) ?>
 </body>
 </html>

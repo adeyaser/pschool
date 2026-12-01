@@ -124,3 +124,6 @@ _modules/*
 
 /results/
 /phpunit.xml
+
+# Firebase Service Account Private Key (jangan pernah di-commit!)
+/writable/*firebase*.json

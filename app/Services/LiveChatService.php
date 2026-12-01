@@ -27,25 +27,25 @@ final class LiveChatService
             throw new DomainError('Permintaan tidak valid.');
         }
 
-        $name    = trim((string) ($input['visitor_name'] ?? ''));
-        $phone   = preg_replace('/[^0-9+]/', '', trim((string) ($input['visitor_phone'] ?? ''))) ?? '';
-        $email   = trim((string) ($input['visitor_email'] ?? ''));
-        $message = trim((string) ($input['message'] ?? ''));
+        $name     = $this->sanitizePlainText((string) ($input['visitor_name'] ?? ''), 120);
+        $phone    = preg_replace('/[^0-9+]/', '', trim((string) ($input['visitor_phone'] ?? ''))) ?? '';
+        $email    = trim((string) ($input['visitor_email'] ?? ''));
+        $message  = $this->sanitizePlainText((string) ($input['message'] ?? ''), 2000, true);
         $schoolId = trim((string) ($input['school_id'] ?? ''));
 
-        if ($name === '' || mb_strlen($name) > 120) {
+        if ($name === '') {
             throw new DomainError('Nama Ayah/Bunda wajib diisi.');
         }
-        if ($message === '' || mb_strlen($message) > 2000) {
+        if ($message === '') {
             throw new DomainError('Tuliskan pesan pertama Anda terlebih dahulu.');
         }
         if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $email = '';
         }
 
-        $db = db_connect();
+        $db            = db_connect();
         $validSchoolId = null;
-        if ($schoolId !== '') {
+        if ($schoolId !== '' && Uuid::isValid($schoolId)) {
             $exists = $db->table('schools')->select('id')->where('id', $schoolId)->where('deleted_at', null)->get()->getRow('id');
             if ($exists !== null) {
                 $validSchoolId = (string) $exists;
@@ -94,7 +94,7 @@ final class LiveChatService
     public function visitorMessages(string $token): array
     {
         $token = trim($token);
-        if ($token === '' || strlen($token) < 20) {
+        if (preg_match('/^[a-f0-9]{48}$/', $token) !== 1) {
             throw new DomainError('Sesi chat tidak ditemukan.');
         }
 
@@ -130,13 +130,17 @@ final class LiveChatService
      */
     public function visitorSend(string $token, string $body): array
     {
-        $body = trim($body);
-        if ($body === '' || mb_strlen($body) > 2000) {
+        $token = trim($token);
+        if (preg_match('/^[a-f0-9]{48}$/', $token) !== 1) {
+            throw new DomainError('Sesi chat tidak ditemukan.');
+        }
+        $body = $this->sanitizePlainText($body, 2000, true);
+        if ($body === '') {
             throw new DomainError('Pesan tidak boleh kosong (maks. 2000 karakter).');
         }
 
         $db   = db_connect();
-        $sess = $db->table('live_chat_sessions')->where('visitor_token', trim($token))->get()->getRowArray();
+        $sess = $db->table('live_chat_sessions')->where('visitor_token', $token)->get()->getRowArray();
         if ($sess === null) {
             throw new DomainError('Sesi chat tidak ditemukan.');
         }
@@ -258,8 +262,11 @@ final class LiveChatService
     public function adminReply(array $user, string $sessionId, string $body): array
     {
         $this->requireOperator($user);
-        $body = trim($body);
-        if ($body === '' || mb_strlen($body) > 2000) {
+        if (! Uuid::isValid($sessionId)) {
+            throw new DomainError('Sesi Live Chat tidak ditemukan.');
+        }
+        $body = $this->sanitizePlainText($body, 2000, true);
+        if ($body === '') {
             throw new DomainError('Balasan tidak boleh kosong.');
         }
 
@@ -403,5 +410,24 @@ final class LiveChatService
         if ($user['role'] === 'admin' && ! empty($sess['school_id']) && $sess['school_id'] !== $user['school_id']) {
             throw new AccessDenied('Sesi Live Chat ini milik cabang lain.');
         }
+    }
+
+    /**
+     * Bersihkan seluruh tag HTML/script, karakter kontrol tak terlihat, dan skema URI berbahaya.
+     */
+    private function sanitizePlainText(string $raw, int $maxLen, bool $allowNewlines = false): string
+    {
+        // Hapus blok <script>...</script> dan <style>...</style> beserta isinya sebelum strip_tags
+        $clean = preg_replace('#<(script|style|iframe|object|embed)\b[^>]*>.*?</\1>#is', '', $raw) ?? '';
+        $clean = strip_tags($clean);
+        // Netralisir skema URI berbahaya (javascript:, vbscript:, data:text/html)
+        $clean = preg_replace('/\b(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/i', '', $clean) ?? '';
+        // Hapus karakter kontrol ASCII berbahaya
+        $clean = $allowNewlines
+            ? (preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $clean) ?? '')
+            : (preg_replace('/[\x00-\x1F\x7F]/u', ' ', $clean) ?? '');
+        $clean = trim($clean);
+
+        return mb_substr($clean, 0, $maxLen);
     }
 }

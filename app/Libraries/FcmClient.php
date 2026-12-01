@@ -79,7 +79,7 @@ final class FcmClient
             return $cached;
         }
 
-        $sa = json_decode((string) file_get_contents($this->cfg->fcmServiceAccountPath), true);
+        $sa = json_decode((string) file_get_contents($this->cfg->fcmServiceAccountFullPath()), true);
         if (! is_array($sa) || empty($sa['client_email']) || empty($sa['private_key'])) {
             throw new RuntimeException('File service account FCM tidak valid.');
         }

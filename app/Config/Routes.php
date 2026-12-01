@@ -10,6 +10,7 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('/', 'Web\LandingController::index');
 $routes->get('pdb-online', 'Web\AdmissionController::publicForm');
 $routes->post('pdb-online', 'Web\AdmissionController::publicSubmit');
+$routes->get('captcha/refresh', 'Web\AuthController::refreshCaptcha');
 $routes->post('live-chat/public/start', 'Web\LiveChatController::publicStart');
 $routes->get('live-chat/public/messages', 'Web\LiveChatController::publicMessages');
 $routes->post('live-chat/public/send', 'Web\LiveChatController::publicSend');

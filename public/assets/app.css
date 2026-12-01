@@ -2265,3 +2265,29 @@ textarea.input {
   flex-direction: column;
   gap: 10px;
 }
+
+
+/* Tombol Unduh Foto / Video pada Kartu Feed */
+.media-dl-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(4px);
+  transition: background 0.15s ease;
+}
+
+.media-dl-btn:hover {
+  background: rgba(15, 23, 42, 0.92);
+  color: #FFFFFF;
+}

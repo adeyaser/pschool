@@ -57,12 +57,13 @@ $altBase    = 'Foto aktivitas' . ($post['class'] !== null ? ' ' . $post['class']
   <?php endif; ?>
 
   <?php if ($mediaCount > 0): ?>
-    <div class="media-grid <?= $mediaCount > 1 ? 'media-grid--multi' : '' ?>" oncontextmenu="return false;">
+    <div class="media-grid <?= $mediaCount > 1 ? 'media-grid--multi' : '' ?>">
       <?php foreach ($post['media'] as $idx => $m): ?>
         <?php
           $arStyle = (! empty($m['width']) && ! empty($m['height']) && $mediaCount === 1)
               ? 'style="aspect-ratio:' . (int) $m['width'] . '/' . (int) $m['height'] . ';max-height:460px"'
               : '';
+          $dlUrl = ! empty($m['url']) ? ($m['url'] . (str_contains((string) $m['url'], '?') ? '&dl=1' : '?dl=1')) : '#';
         ?>
         <?php if ($m['type'] === 'video'): ?>
           <div class="media-frame" <?= $arStyle ?>>
@@ -71,10 +72,13 @@ $altBase    = 'Foto aktivitas' . ($post['class'] !== null ? ' ' . $post['class']
               playsinline
               webkit-playsinline
               preload="none"
-              controlsList="nodownload"
               <?php if (! empty($m['thumb_url'])): ?>poster="<?= esc($m['thumb_url'], 'attr') ?>"<?php endif; ?>
               src="<?= esc($m['url'], 'attr') ?>">
             </video>
+            <a href="<?= esc($dlUrl, 'attr') ?>" download class="media-dl-btn" title="Unduh video" aria-label="Unduh video">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Unduh</span>
+            </a>
           </div>
         <?php elseif ($m['type'] === 'document'): ?>
           <a href="<?= esc($m['url'], 'attr') ?>" target="_blank" rel="noopener" class="upload-item" style="text-decoration:none;color:var(--neutral-900)">
@@ -97,6 +101,10 @@ $altBase    = 'Foto aktivitas' . ($post['class'] !== null ? ' ' . $post['class']
               height="<?= (int) ($m['height'] ?: 640) ?>"
               alt="<?= esc($altBase . ($mediaCount > 1 ? ' #' . ($idx + 1) : ''), 'attr') ?>"
               style="cursor:zoom-in">
+            <a href="<?= esc($dlUrl, 'attr') ?>" download class="media-dl-btn" title="Unduh foto" aria-label="Unduh foto">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Unduh</span>
+            </a>
           </div>
         <?php endif; ?>
       <?php endforeach; ?>

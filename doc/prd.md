@@ -1,6 +1,6 @@
-# PRD — Platform Manajemen Preschool/Daycare (analog Fleedu)
+# PRD — PSchool: Platform Manajemen Preschool/Daycare Multi-Cabang
 
-> Nama produk sementara: **{NamaProduk}**. Dokumen ini disusun dari analisis halaman Google Play *Fleedu: Child Care App* (`com.pahlawan.anak`, PT Aplikasi Pahlawan Anak). Hanya informasi publik yang dipakai; fitur di luar itu ditandai **[Asumsi]**.
+> Nama produk: **PSchool**. Dokumen ini disusun dari analisis halaman Google Play *Fleedu: Child Care App* (`com.pahlawan.anak`, PT Aplikasi Pahlawan Anak) dan diselaraskan dengan implementasi aktual proyek **PSchool (`v1.6.5`)**. Hanya informasi publik yang dipakai sebagai referensi; fitur tambahan ditandai sesuai implementasi aktual.
 
 ## 1. Hasil Analisis Produk Referensi
 
@@ -92,3 +92,18 @@ WAU/MAU orang tua, % invoice terbayar tepat waktu, waktu rata-rata input absensi
 1. Model bisnis: langganan per sekolah atau per siswa? Biaya admin transaksi?
 2. Gateway pilihan (Xendit/Midtrans/Duitku) dan skema split/sub-akun yayasan?
 3. Apakah WhatsApp Business API dianggarkan?
+
+
+---
+
+## 9. Modul Ekstensi yang Telah Diimplementasikan pada PSchool (`v1.6.5`)
+
+Selain seluruh fitur inti P0/P1 (multi-cabang, absensi, izin/sakit, feed aktivitas, milestone, pesan wali–guru, invoice/Midtrans/ledger, privasi UU PDP, REST API v1), implementasi aktual **PSchool** mencakup modul-modul berikut:
+
+1. **Company Profile Landing Page & CMS (`/`, `/cms`)**: halaman profil sekolah publik standar WordPress Astra dengan optimasi Lighthouse 100, manajemen konten section/program/fasilitas/guru/galeri, dan tombol jadwal kunjungan WhatsApp.
+2. **Tema Adaptif Hari Nasional & Tema Default (`/themes`)**: palet warna, font, dan gambar latar yang dapat diubah/ditambah, penetapan **Tema Default**, serta sinkronisasi otomatis ke Dashboard maupun Landing Page.
+3. **CRM PDB / PPDB & Pendaftaran Online (`/pdb`, `/pdb-online`)**: papan Kanban & tabel pipeline (*Lead Masuk → Sudah Dihubungi → Opportunity & Tur → Formulir & Berkas → Menunggu Pembayaran → Resmi Jadi Siswa / Batal*), formulir publik PDB Online ber-CAPTCHA, serta konversi atomik 1-klik menjadi Siswa Aktif + Akun Wali + Penempatan Kelas + Tagihan Uang Pangkal.
+4. **Live Chat Native PSchool (`/live-chat`)**: widget chat publik di Beranda/Login/PDB Online yang dapat dibalas langsung dari dashboard Admin/Direktris, dilengkapi `+ New Chat`, konversi 1-klik ke Lead PDB, dan proteksi anti SQLi/XSS/script/rate-limit.
+5. **Feed Aktivitas Interaktif (`/feed`, `/feed/{id}`)**: server-side infinite scroll per 3 postingan, penghitung jumlah dilihat (`view_count`), komentar bergaya Facebook, reaksi Love/Like pada postingan & komentar + popup daftar penyuka, serta notifikasi Push FCM (`fcm_sunkids`).
+6. **Pelaporan Pivot Interaktif (`/reports`)**: integrasi **WebDataRocks** untuk 4 dataset (*Mutasi Buku Besar*, *Saluran Pembayaran*, *Tagihan & Piutang*, *Kehadiran Kelas*) dengan identitas cabang, kolom *Keterangan Komponen*, pintasan periode, dan ekspor `.xlsx`.
+7. **PWA Mobile Install & Keamanan Akses**: banner install aplikasi mobile (Android `beforeinstallprompt` & panduan iOS Safari), CAPTCHA SVG mandiri pada Login & PDB Online, serta toggle tampilkan/sembunyikan kata sandi.

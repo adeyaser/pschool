@@ -86,27 +86,77 @@ final class SettingService
             : null;
 
         $brand = [
-            'app_name'             => $appName,
-            'app_short_name'       => $shortName,
-            'app_tagline'          => $tagline,
-            'initials'             => $this->makeInitials($shortName ?: $appName),
-            'logo_dir'             => $logoDir,
-            'logo_url'             => $hasLogo ? asset($logoRel) : null,
-            'favicon_url'          => $hasFavicon
+            'app_name'                => $appName,
+            'app_short_name'          => $shortName,
+            'app_tagline'             => $tagline,
+            'initials'                => $this->makeInitials($shortName ?: $appName),
+            'logo_dir'                => $logoDir,
+            'logo_url'                => $hasLogo ? asset($logoRel) : null,
+            'favicon_url'             => $hasFavicon
                 ? asset($logoDir . '/favicon.png')
                 : ($hasLogo ? asset($logoDir . '/icon-192.png') : asset('assets/icons/icon-192.png')),
-            'icon_192_url'         => $hasLogo ? asset($logoDir . '/icon-192.png') : asset('assets/icons/icon-192.png'),
-            'icon_512_url'         => $hasLogo ? asset($logoDir . '/icon-512.png') : asset('assets/icons/icon-512.png'),
-            'apple_touch_icon_url' => $hasLogo ? asset($logoDir . '/apple-touch-icon.png') : asset('assets/icons/apple-touch-icon.png'),
-            'tawk_property_id'     => $tawkProp,
-            'tawk_widget_id'       => $tawkWidget,
-            'tawk_scope'           => $tawkScope,
-            'tawk_embed_url'       => $tawkUrl,
+            'icon_192_url'            => $hasLogo ? asset($logoDir . '/icon-192.png') : asset('assets/icons/icon-192.png'),
+            'icon_512_url'            => $hasLogo ? asset($logoDir . '/icon-512.png') : asset('assets/icons/icon-512.png'),
+            'apple_touch_icon_url'    => $hasLogo ? asset($logoDir . '/apple-touch-icon.png') : asset('assets/icons/apple-touch-icon.png'),
+            'tawk_property_id'        => $tawkProp,
+            'tawk_widget_id'          => $tawkWidget,
+            'tawk_scope'              => $tawkScope,
+            'tawk_embed_url'          => $tawkUrl,
+            'ext_media_enabled'       => ((string) ($map['ext_media_enabled'] ?? '0')) === '1',
+            'ext_media_upload_url'    => trim((string) ($map['ext_media_upload_url'] ?? '')),
+            'ext_media_get_url'       => trim((string) ($map['ext_media_get_url'] ?? '')),
+            'ext_media_delete_url'    => trim((string) ($map['ext_media_delete_url'] ?? '')),
+            'ext_media_delete_method' => in_array(strtoupper((string) ($map['ext_media_delete_method'] ?? 'DELETE')), ['DELETE', 'POST'], true)
+                ? strtoupper((string) ($map['ext_media_delete_method'] ?? 'DELETE'))
+                : 'DELETE',
+            'ext_media_auth_type'     => in_array((string) ($map['ext_media_auth_type'] ?? 'bearer'), ['bearer', 'x-api-key', 'none'], true)
+                ? (string) ($map['ext_media_auth_type'] ?? 'bearer')
+                : 'bearer',
+            'ext_media_file_field'    => trim((string) ($map['ext_media_file_field'] ?? '')) ?: 'file',
+            'ext_media_has_key'       => trim((string) ($map['ext_media_api_key'] ?? '')) !== '',
         ];
 
         self::$cache = $brand;
 
         return $brand;
+    }
+
+    /**
+     * Ambil konfigurasi lengkap REST API Eksternal Media termasuk API Key terdekripsi
+     * (khusus pemakaian internal server oleh `ExternalMediaClient`, tidak pernah dikirim ke browser).
+     *
+     * @return array<string, mixed>
+     */
+    public function getExternalMediaConfig(): array
+    {
+        $brand  = $this->get();
+        $apiKey = '';
+        try {
+            $row = $this->db->table('app_settings')
+                ->select('setting_value')
+                ->where('setting_key', 'ext_media_api_key')
+                ->get()->getRowArray();
+            $enc = trim((string) ($row['setting_value'] ?? ''));
+            if ($enc !== '') {
+                $raw = base64_decode($enc, true);
+                if (is_string($raw) && $raw !== '') {
+                    $apiKey = (string) \Config\Services::encrypter()->decrypt($raw);
+                }
+            }
+        } catch (\Throwable) {
+            $apiKey = '';
+        }
+
+        return [
+            'enabled'       => $brand['ext_media_enabled'],
+            'upload_url'    => $brand['ext_media_upload_url'],
+            'get_url'       => $brand['ext_media_get_url'],
+            'delete_url'    => $brand['ext_media_delete_url'],
+            'delete_method' => $brand['ext_media_delete_method'],
+            'auth_type'     => $brand['ext_media_auth_type'],
+            'file_field'    => $brand['ext_media_file_field'],
+            'api_key'       => $apiKey,
+        ];
     }
 
     /**
@@ -177,6 +227,47 @@ final class SettingService
             $pairs['tawk_property_id'] = $tawkProp;
             $pairs['tawk_widget_id']   = $tawkWidget;
             $pairs['tawk_scope']       = $tawkScope;
+        }
+
+        // Simpan konfigurasi REST API Eksternal Media Feed (Image / Video)
+        if (array_key_exists('ext_media_enabled', $input) || array_key_exists('ext_media_upload_url', $input)) {
+            $extEnabled   = ((string) ($input['ext_media_enabled'] ?? '0')) === '1';
+            $uploadUrl    = trim((string) ($input['ext_media_upload_url'] ?? ''));
+            $getUrl       = trim((string) ($input['ext_media_get_url'] ?? ''));
+            $deleteUrl    = trim((string) ($input['ext_media_delete_url'] ?? ''));
+            $deleteMethod = strtoupper(trim((string) ($input['ext_media_delete_method'] ?? 'DELETE')));
+            if (! in_array($deleteMethod, ['DELETE', 'POST'], true)) {
+                $deleteMethod = 'DELETE';
+            }
+            $authType = trim((string) ($input['ext_media_auth_type'] ?? 'bearer'));
+            if (! in_array($authType, ['bearer', 'x-api-key', 'none'], true)) {
+                $authType = 'bearer';
+            }
+            $fileField = preg_replace('/[^a-zA-Z0-9_\-]/', '', trim((string) ($input['ext_media_file_field'] ?? 'file'))) ?: 'file';
+
+            foreach (['URL Upload' => $uploadUrl, 'URL Tampil (GET)' => $getUrl, 'URL Hapus' => $deleteUrl] as $lbl => $u) {
+                if ($u !== '' && preg_match('#^https?://#i', $u) !== 1) {
+                    throw new DomainError("{$lbl} REST API Eksternal harus diawali http:// atau https://.");
+                }
+            }
+            if ($extEnabled && $uploadUrl === '') {
+                throw new DomainError('URL Upload REST API Eksternal wajib diisi saat status Aktif.');
+            }
+
+            $pairs['ext_media_enabled']       = $extEnabled ? '1' : '0';
+            $pairs['ext_media_upload_url']    = $uploadUrl;
+            $pairs['ext_media_get_url']       = $getUrl;
+            $pairs['ext_media_delete_url']    = $deleteUrl;
+            $pairs['ext_media_delete_method'] = $deleteMethod;
+            $pairs['ext_media_auth_type']     = $authType;
+            $pairs['ext_media_file_field']    = $fileField;
+
+            $newApiKey = trim((string) ($input['ext_media_api_key'] ?? ''));
+            if (! empty($input['ext_media_clear_key'])) {
+                $pairs['ext_media_api_key'] = '';
+            } elseif ($newApiKey !== '') {
+                $pairs['ext_media_api_key'] = base64_encode(\Config\Services::encrypter()->encrypt($newApiKey));
+            }
         }
 
         foreach ($pairs as $key => $val) {

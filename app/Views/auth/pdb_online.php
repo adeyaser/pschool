@@ -178,8 +178,31 @@ $pdbSuccess = session()->getFlashdata('pdb_success');
             <textarea id="pdbNotes" name="notes" rows="2" class="input" placeholder="Opsional: misal ingin menjadwalkan kunjungan hari Sabtu pagi..."><?= esc((string) old('notes')) ?></textarea>
           </div>
 
+          <div class="field">
+            <label for="pdbCaptchaInput">Verifikasi Keamanan (CAPTCHA) *</label>
+            <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+              <img id="pdbCaptchaImg" src="<?= esc($captchaUri ?? '', 'attr') ?>" alt="Kode CAPTCHA" width="176" height="48" style="border:1px solid var(--neutral-200);border-radius:6px;background:#F1F5F9;flex-shrink:0">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="refreshPdbCaptcha()" title="Ganti soal CAPTCHA" aria-label="Ganti soal CAPTCHA">&#8635; Ganti</button>
+              <input id="pdbCaptchaInput" name="captcha" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off" required class="input" placeholder="Tulis hasil hitung" style="min-width:130px;flex:1">
+            </div>
+          </div>
+
           <button type="submit" class="btn btn-primary btn-block">Kirim Pendaftaran PDB Online</button>
         </form>
+        <script>
+          function refreshPdbCaptcha() {
+            fetch(<?= json_encode(site_url('captcha/refresh?scope=pdb'), JSON_UNESCAPED_SLASHES) ?>)
+              .then(function (r) { return r.json(); })
+              .then(function (j) {
+                if (j && j.ok && j.data_uri) {
+                  var img = document.getElementById('pdbCaptchaImg');
+                  if (img) img.src = j.data_uri;
+                  var inp = document.getElementById('pdbCaptchaInput');
+                  if (inp) { inp.value = ''; inp.focus(); }
+                }
+              }).catch(function () {});
+          }
+        </script>
 
         <div class="row-between" style="border-top:1px solid var(--neutral-200);padding-top:10px;font-size:0.8125rem">
           <a href="<?= site_url('login') ?>">&larr; Kembali ke Halaman Masuk</a>
