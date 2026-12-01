@@ -1,5 +1,5 @@
-/* PSchool Service Worker — App Shell Cache & Professional Offline Fallback */
-const CACHE_NAME = 'pschool-shell-v1';
+/* PSchool Service Worker — App Shell Cache, Offline Fallback, & Web Push FCM */
+const CACHE_NAME = 'pschool-shell-v3';
 const OFFLINE_URL = './offline.html';
 const PRECACHE = [
   OFFLINE_URL,
@@ -56,4 +56,54 @@ self.addEventListener('fetch', (event) => {
       fetch(req).catch(() => caches.match(OFFLINE_URL))
     );
   }
+});
+
+
+/* ---- Penerima Push Notification FCM (Background / Minimized / Tab Lain) ---- */
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (_) {
+    payload = { notification: { title: 'Notifikasi Baru', body: event.data ? event.data.text() : '' } };
+  }
+
+  const notif = payload.notification || {};
+  const data  = payload.data || {};
+  const title = notif.title || data.title || 'PSchool';
+  const body  = notif.body || data.body || 'Ada pembaruan baru untuk Anda.';
+  const link  = data.link || './dashboard';
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, {
+        body: body,
+        icon: './assets/icons/icon-192.png',
+        badge: './assets/icons/icon-192.png',
+        tag: data.notification_id || ('pschool-' + Date.now()),
+        renotify: true,
+        data: { link: link }
+      }),
+      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((winList) => {
+        winList.forEach((c) => {
+          c.postMessage({ type: 'PSCHOOL_PUSH', title: title, body: body, link: link });
+        });
+      })
+    ])
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.link) || './dashboard';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (client.url === target && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      return clients.openWindow(target);
+    })
+  );
 });

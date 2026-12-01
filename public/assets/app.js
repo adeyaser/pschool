@@ -694,7 +694,18 @@
             appId: cfg.fcmWeb.appId
           });
         }
-        const swReg = await navigator.serviceWorker.register(cfg.fcmSwUrl);
+        // Hapus registrasi firebase-messaging-sw.js lama bila masih tersisa agar tidak bentrok dengan sw.js
+        const regs = await navigator.serviceWorker.getRegistrations();
+        for (const r of regs) {
+          const scriptUrl = (r.active && r.active.scriptURL) || (r.installing && r.installing.scriptURL) || '';
+          if (scriptUrl.includes('firebase-messaging-sw.js')) {
+            await r.unregister().catch(() => {});
+          }
+        }
+
+        // Gunakan satu Service Worker terpadu (sw.js) untuk offline + push FCM
+        await navigator.serviceWorker.register(cfg.swUrl);
+        const swReg = await navigator.serviceWorker.ready;
         const messaging = window.firebase.messaging();
 
         // Tampilkan notifikasi saat tab sedang terbuka di foreground
@@ -704,7 +715,7 @@
           const body = n.body || '';
           const link = (payload && payload.data && payload.data.link) ? payload.data.link : '';
 
-          showSnack(title + (body ? ' — ' + body : ''));
+          showPushBanner(title, body, link);
           if (Notification.permission === 'granted') {
             try {
               const notif = new Notification(title, {
@@ -734,6 +745,13 @@
     }
 
     const { swReg, messaging } = await fcmReadyPromise;
+    // Paksa rotasi token sekali saat migrasi ke sw.js v3 agar tidak memakai token lama dari IndexedDB
+    if (localStorage.getItem('ps_fcm_sw_ver') !== 'v3') {
+      await messaging.deleteToken().catch(() => {});
+      localStorage.removeItem('ps_web_fcm_token');
+      sessionStorage.removeItem('ps_web_fcm_synced');
+      localStorage.setItem('ps_fcm_sw_ver', 'v3');
+    }
     const token = await messaging.getToken({
       vapidKey: cfg.fcmWeb.vapidKey,
       serviceWorkerRegistration: swReg
@@ -741,7 +759,8 @@
 
     if (token) {
       const prev = localStorage.getItem('ps_web_fcm_token') || '';
-      if (interactive || token !== prev) {
+      const synced = sessionStorage.getItem('ps_web_fcm_synced') || '';
+      if (interactive || token !== prev || synced !== token) {
         const fd = new URLSearchParams({ fcm_token: token, platform: 'web' });
         if (cfg.csrfName && cfg.csrfHash) fd.set(cfg.csrfName, cfg.csrfHash);
         const res = await fetch(cfg.deviceRegisterUrl, {
@@ -751,6 +770,7 @@
         });
         if (res.ok) {
           localStorage.setItem('ps_web_fcm_token', token);
+          sessionStorage.setItem('ps_web_fcm_synced', token);
         }
       }
       if (enablePushBtn) {
@@ -774,6 +794,56 @@
       } finally {
         enablePushBtn.disabled = false;
       }
+    });
+  }
+
+  // Banner notifikasi push melayang di bagian ATAS layar (desktop & mobile safe-area)
+  function showPushBanner(title, body, link) {
+    const old = document.getElementById('psPushToast');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'psPushToast';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:260;width:min(440px,calc(100vw - 24px));background:#FFFFFF;border:1px solid var(--primary-border,#CBD5E1);border-left:4px solid var(--primary-600,#2F6F6B);border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:12px 14px;display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-family:inherit';
+
+    const content = document.createElement('div');
+    content.style.cssText = 'flex:1;min-width:0';
+    const h = document.createElement('div');
+    h.style.cssText = 'font-weight:700;font-size:0.875rem;color:#0F172A;margin-bottom:2px';
+    h.textContent = title || 'Notifikasi Baru';
+    const p = document.createElement('div');
+    p.style.cssText = 'font-size:0.8125rem;color:#475569;line-height:1.4';
+    p.textContent = body || '';
+    content.appendChild(h);
+    if (body) content.appendChild(p);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Tutup notifikasi');
+    closeBtn.textContent = '×';
+    closeBtn.style.cssText = 'border:none;background:#F1F5F9;color:#475569;width:26px;height:26px;border-radius:6px;font-size:1rem;line-height:1;cursor:pointer;flex-shrink:0';
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      box.remove();
+    });
+
+    box.appendChild(content);
+    box.appendChild(closeBtn);
+    box.addEventListener('click', () => {
+      box.remove();
+      if (link) window.location.href = link;
+    });
+    document.body.appendChild(box);
+    setTimeout(() => { if (box.parentNode) box.remove(); }, 8000);
+  }
+
+  // Terima broadcast langsung dari sw.js saat Push FCM tiba (tampil di atas layar)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (ev) => {
+      const msg = ev && ev.data;
+      if (!msg || msg.type !== 'PSCHOOL_PUSH') return;
+      showPushBanner(msg.title || 'Notifikasi Baru', msg.body || '', msg.link || '');
     });
   }
 

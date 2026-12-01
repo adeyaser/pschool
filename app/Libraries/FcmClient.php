@@ -35,14 +35,24 @@ final class FcmClient
             'apns'         => ['payload' => ['aps' => ['sound' => 'default']]],
         ];
 
+        $webpush = [
+            'headers'      => ['Urgency' => 'high'],
+            'notification' => [
+                'title' => $title,
+                'body'  => $body,
+                'icon'  => base_url('assets/icons/icon-192.png'),
+            ],
+        ];
+
         if ($link !== null) {
             $absolute = site_url($link);
             $message['data']['link'] = $absolute;
-            // FCM hanya menerima link HTTPS untuk webpush.
+            // FCM hanya menerima link HTTPS untuk webpush fcm_options.
             if (str_starts_with($absolute, 'https://')) {
-                $message['webpush'] = ['fcm_options' => ['link' => $absolute]];
+                $webpush['fcm_options'] = ['link' => $absolute];
             }
         }
+        $message['webpush'] = $webpush;
 
         $response = service('curlrequest', ['timeout' => 10, 'http_errors' => false])->post(
             "https://fcm.googleapis.com/v1/projects/{$this->cfg->fcmProjectId}/messages:send",
