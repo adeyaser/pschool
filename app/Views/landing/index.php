@@ -228,13 +228,6 @@ if ($branches !== []) {
           <div class="ast-hero__media">
             <?php if (! empty($hero['image_url'])): ?>
               <img src="<?= esc($hero['image_url'], 'attr') ?>" alt="<?= esc($hero['title'], 'attr') ?>" width="960" height="717" fetchpriority="high" decoding="sync">
-              <div class="ast-media-badge">
-                <div>
-                  <strong>Lingkungan Montessori Ramah Anak</strong>
-                  <span><?= count($branches) > 0 ? count($branches) . ' Cabang Aktif · ' : '' ?>Laporan Harian Digital untuk Wali</span>
-                </div>
-                <span class="ast-badge" style="margin:0;align-self:center">Terverifikasi</span>
-              </div>
             <?php else: ?>
               <!-- Ilustrasi Montessori Geometris Ringan (0 KB eksternal, dapat diganti foto di /cms) -->
               <svg viewBox="0 0 640 480" width="100%" height="100%" role="img" aria-label="Ilustrasi ruang belajar Montessori">

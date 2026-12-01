@@ -791,3 +791,108 @@
 
   syncOnlineState();
 })();
+
+
+// Toggle Love / Like AJAX pada kartu feed & halaman detail (termasuk kartu infinite scroll)
+document.addEventListener('submit', function (e) {
+  var form = e.target && e.target.closest ? e.target.closest('form.js-like-form') : null;
+  if (!form) return;
+  e.preventDefault();
+
+  var btn    = form.querySelector('.js-like-btn');
+  var postId = form.getAttribute('data-post-id');
+  if (btn) btn.disabled = true;
+
+  fetch(form.action, {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    body: new FormData(form)
+  })
+    .then(function (r) { return r.json(); })
+    .then(function (json) {
+      if (json && json.csrf) {
+        document.querySelectorAll('input[name="' + (form.querySelector('input[type="hidden"]')?.name || '') + '"]').forEach(function (inp) {
+          inp.value = json.csrf;
+        });
+      }
+      if (json && json.ok) {
+        if (btn) {
+          btn.classList.toggle('is-liked', !!json.liked);
+          btn.setAttribute('aria-pressed', json.liked ? 'true' : 'false');
+          var svg = btn.querySelector('svg');
+          if (svg) svg.setAttribute('fill', json.liked ? '#E11D48' : 'none');
+          var pill = btn.closest('.fb-like-pill');
+          if (pill) pill.classList.toggle('is-liked', !!json.liked);
+        }
+        document.querySelectorAll('.js-like-count[data-post-id="' + postId + '"]').forEach(function (el) {
+          el.textContent = Number(json.like_count || 0).toLocaleString('id-ID');
+        });
+      }
+    })
+    .catch(function () {})
+    .finally(function () {
+      if (btn) btn.disabled = false;
+    });
+});
+
+
+// Popup daftar orang yang menyukai (Love/Like) saat klik angka count
+document.addEventListener('click', function (e) {
+  var btn = e.target && e.target.closest ? e.target.closest('.js-likes-list-btn') : null;
+  if (!btn) return;
+  var url = btn.getAttribute('data-likes-url');
+  if (!url) return;
+
+  var old = document.getElementById('psLikesModal');
+  if (old) old.remove();
+
+  var modal = document.createElement('div');
+  modal.id = 'psLikesModal';
+  modal.className = 'fb-likes-backdrop';
+  modal.innerHTML =
+    '<div class="fb-likes-dialog" role="dialog" aria-modal="true" aria-label="Disukai oleh">' +
+      '<div class="fb-likes-head">' +
+        '<span>Disukai oleh</span>' +
+        '<button type="button" class="btn btn-sm btn-text" id="psLikesClose" aria-label="Tutup">&times;</button>' +
+      '</div>' +
+      '<div class="fb-likes-body" id="psLikesBody" style="font-size:0.875rem;color:var(--neutral-600)">Memuat daftar...</div>' +
+    '</div>';
+  document.body.appendChild(modal);
+
+  var close = function () { modal.remove(); };
+  modal.addEventListener('click', function (ev) { if (ev.target === modal) close(); });
+  modal.querySelector('#psLikesClose').addEventListener('click', close);
+
+  var esc = function (s) {
+    return String(s || '').replace(/[&<>"']/g, function (c) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+    });
+  };
+
+  fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    .then(function (r) { return r.json(); })
+    .then(function (json) {
+      var body = modal.querySelector('#psLikesBody');
+      if (!body) return;
+      if (!json || !json.ok || !Array.isArray(json.likers) || json.likers.length === 0) {
+        body.innerHTML = '<div style="text-align:center;padding:16px 0">Belum ada yang menyukai postingan ini.</div>';
+        return;
+      }
+      body.innerHTML = json.likers.map(function (u) {
+        return '<div class="row-between" style="gap:8px">' +
+          '<div class="row" style="gap:8px;min-width:0">' +
+            '<span class="avatar" style="width:32px;height:32px;font-size:0.75rem;flex-shrink:0">' + esc(u.initials) + '</span>' +
+            '<div style="min-width:0">' +
+              '<div style="font-weight:700;font-size:0.875rem;color:var(--neutral-900)">' + esc(u.name) + '</div>' +
+              '<div style="font-size:0.75rem;color:var(--neutral-600)">' + esc(u.role_label) + ' · ' + esc(u.time_ago) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="#E11D48" stroke="#E11D48" stroke-width="2" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>' +
+        '</div>';
+      }).join('');
+    })
+    .catch(function () {
+      var body = modal.querySelector('#psLikesBody');
+      if (body) body.textContent = 'Gagal memuat daftar penyuka.';
+    });
+});

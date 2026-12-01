@@ -37,9 +37,16 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('logout', 'Web\AuthController::logout');
     $routes->get('dashboard', 'Web\DashboardController::index');
 
-    // Feed aktivitas (foto WebP, video MP4/WebM/MOV, dokumen PDF — buat, edit, & hapus)
+    // Feed aktivitas (foto WebP, video MP4/WebM/MOV, dokumen PDF — buat, detail+views, komentar, edit, & hapus)
     $routes->get('feed', 'Web\FeedController::index');
     $routes->post('feed', 'Web\FeedController::store', ['filter' => 'auth:teacher,admin,owner']);
+    $routes->get('feed/(:segment)', 'Web\FeedController::show/$1');
+    $routes->post('feed/(:segment)/like', 'Web\FeedController::toggleLike/$1');
+    $routes->get('feed/(:segment)/likes', 'Web\FeedController::likes/$1');
+    $routes->post('feed/(:segment)/comments', 'Web\FeedController::storeComment/$1');
+    $routes->post('feed/(:segment)/comments/(:segment)/like', 'Web\FeedController::toggleCommentLike/$1/$2');
+    $routes->get('feed/(:segment)/comments/(:segment)/likes', 'Web\FeedController::commentLikes/$1/$2');
+    $routes->post('feed/(:segment)/comments/(:segment)/delete', 'Web\FeedController::deleteComment/$1/$2');
     $routes->post('feed/(:segment)/update', 'Web\FeedController::update/$1', ['filter' => 'auth:teacher,admin,owner']);
     $routes->post('feed/(:segment)/delete', 'Web\FeedController::delete/$1', ['filter' => 'auth:teacher,admin,owner']);
 

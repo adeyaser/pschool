@@ -207,32 +207,133 @@ if (! $isEditing && $prefillBody === '' && service('request')->getGet('use_theme
     </div>
   <?php endif; ?>
 
-  <!-- Daftar Feed -->
+  <!-- Daftar Feed (Pagination Scroll Otomatis per 3 Postingan) -->
   <?php if ($feed['items'] === []): ?>
     <div class="empty-state">
       <h2>Belum ada aktivitas tercatat</h2>
       <p>Kiriman kegiatan belajar dan pengumuman kelas akan muncul di halaman ini.</p>
     </div>
   <?php else: ?>
-    <div class="stack">
+    <div class="stack" id="feedList">
       <?php foreach ($feed['items'] as $post): ?>
         <?= view('partials/feed_card', ['post' => $post]) ?>
       <?php endforeach; ?>
     </div>
 
-    <?php if (! empty($feed['next_cursor'])): ?>
-      <?php
-        $q = array_filter([
-            'cursor'     => $feed['next_cursor'],
-            'class_id'   => $filter['class_id'] ?? null,
-            'student_id' => $filter['student_id'] ?? null,
-            'school_id'  => $filter['school_id'] ?? null,
-        ]);
-      ?>
-      <a href="<?= site_url('feed?' . http_build_query($q)) ?>" class="btn btn-secondary btn-block">
-        Muat Aktivitas Sebelumnya
-      </a>
-    <?php endif; ?>
+    <?php
+      $baseFilter = array_filter([
+          'class_id'   => $filter['class_id'] ?? null,
+          'student_id' => $filter['student_id'] ?? null,
+          'school_id'  => $filter['school_id'] ?? null,
+      ]);
+      $nextCursor = $feed['next_cursor'] ?? null;
+    ?>
+    <div id="feedSentinel"
+         data-next-cursor="<?= esc((string) ($nextCursor ?? ''), 'attr') ?>"
+         data-base-url="<?= esc(site_url('feed' . ($baseFilter !== [] ? '?' . http_build_query($baseFilter) : '')), 'attr') ?>"
+         style="padding:8px 0;text-align:center">
+      <?php if (! empty($nextCursor)): ?>
+        <button type="button" id="feedLoadMoreBtn" class="btn btn-secondary btn-block">
+          Muat 3 Aktivitas Berikutnya
+        </button>
+        <div id="feedLoader" style="display:none;padding:12px;font-size:0.875rem;color:var(--neutral-600)">
+          Memuat 3 aktivitas berikutnya...
+        </div>
+      <?php else: ?>
+        <div style="font-size:0.8125rem;color:var(--neutral-600);padding:8px 0">
+          Semua aktivitas telah ditampilkan.
+        </div>
+      <?php endif; ?>
+    </div>
+
+    <script>
+      (function () {
+        var listEl   = document.getElementById('feedList');
+        var sentinel = document.getElementById('feedSentinel');
+        var btn      = document.getElementById('feedLoadMoreBtn');
+        var loader   = document.getElementById('feedLoader');
+        if (!listEl || !sentinel) return;
+
+        var cursor  = sentinel.getAttribute('data-next-cursor') || '';
+        var baseUrl = sentinel.getAttribute('data-base-url') || '';
+        var loading = false;
+
+        function hydrateMedia(root) {
+          root.querySelectorAll('img.lazy-media').forEach(function (img) {
+            var done = function () {
+              img.classList.add('is-loaded');
+              if (img.parentElement) img.parentElement.classList.remove('skeleton');
+            };
+            if (img.complete && img.naturalWidth > 0) {
+              done();
+            } else {
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+            }
+          });
+        }
+
+        function loadMore() {
+          if (loading || !cursor) return;
+          loading = true;
+          if (btn) btn.style.display = 'none';
+          if (loader) loader.style.display = 'block';
+
+          var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
+          var url = baseUrl + sep + 'partial=1&cursor=' + encodeURIComponent(cursor);
+
+          fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (json) {
+              if (json && json.ok && json.html) {
+                var tmp = document.createElement('div');
+                tmp.innerHTML = json.html;
+                var nodes = Array.prototype.slice.call(tmp.children);
+                nodes.forEach(function (node) {
+                  listEl.appendChild(node);
+                  hydrateMedia(node);
+                });
+              }
+              cursor = (json && json.next_cursor) ? String(json.next_cursor) : '';
+              sentinel.setAttribute('data-next-cursor', cursor);
+
+              if (!cursor) {
+                if (btn) btn.remove();
+                if (loader) loader.remove();
+                var endNote = document.createElement('div');
+                endNote.style.cssText = 'font-size:0.8125rem;color:var(--neutral-600);padding:8px 0';
+                endNote.textContent = 'Semua aktivitas telah ditampilkan.';
+                sentinel.appendChild(endNote);
+                if (io) io.disconnect();
+              } else {
+                if (btn) btn.style.display = '';
+                if (loader) loader.style.display = 'none';
+              }
+            })
+            .catch(function () {
+              if (btn) btn.style.display = '';
+              if (loader) loader.style.display = 'none';
+            })
+            .finally(function () {
+              loading = false;
+            });
+        }
+
+        if (btn) {
+          btn.addEventListener('click', loadMore);
+        }
+
+        var io = null;
+        if ('IntersectionObserver' in window && cursor) {
+          io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) loadMore();
+            });
+          }, { rootMargin: '240px 0px' });
+          io.observe(sentinel);
+        }
+      })();
+    </script>
   <?php endif; ?>
 </div>
 <?= $this->endSection() ?>

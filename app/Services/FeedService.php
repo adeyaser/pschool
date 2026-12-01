@@ -27,7 +27,7 @@ final class FeedService
         $limit ??= config(Pschool::class)->feedPageSize;
         $db = db_connect();
         $q  = $db->table('posts p')
-            ->select('p.id, p.school_id, p.class_id, p.author_id, p.body, p.visibility, p.created_at, p.updated_at,
+            ->select('p.id, p.school_id, p.class_id, p.author_id, p.body, p.visibility, p.view_count, p.created_at, p.updated_at,
                       u.full_name AS author_name, u.role AS author_role, c.name AS class_name, sc.name AS school_name')
             ->join('users u', 'u.id = p.author_id')
             ->join('classes c', 'c.id = p.class_id', 'left')
@@ -111,6 +111,335 @@ final class FeedService
     }
 
     /**
+     * Ambil detail satu posting aktivitas (mematuhi isolasi cabang/kelas/wali),
+     * menambah `view_count` saat dibuka, dan menyertakan daftar komentarnya.
+     *
+     * @param array<string, mixed> $user
+     *
+     * @return array<string, mixed>
+     */
+    public function getDetail(array $user, string $postId, bool $incrementView = true): array
+    {
+        if (! Uuid::isValid($postId)) {
+            throw new DomainError('Posting aktivitas tidak ditemukan.');
+        }
+
+        $db = db_connect();
+        $q  = $db->table('posts p')
+            ->select('p.id, p.school_id, p.class_id, p.author_id, p.body, p.visibility, p.view_count, p.created_at, p.updated_at,
+                      u.full_name AS author_name, u.role AS author_role, c.name AS class_name, sc.name AS school_name')
+            ->join('users u', 'u.id = p.author_id')
+            ->join('classes c', 'c.id = p.class_id', 'left')
+            ->join('schools sc', 'sc.id = p.school_id')
+            ->where('p.id', $postId)
+            ->where('p.deleted_at', null);
+
+        Access::scopeSchool($q, $user, 'p.school_id', null);
+        if ($user['role'] === 'parent') {
+            $this->scopeToStudents($q, Access::studentIds($user) ?? []);
+        } elseif ($user['role'] === 'teacher') {
+            $classIds = Access::classIds($user) ?? [];
+            $q->groupStart()
+                ->where('p.class_id', null)
+                ->orWhere('p.author_id', $user['id']);
+            if ($classIds !== []) {
+                $q->orWhereIn('p.class_id', $classIds);
+            }
+            $q->groupEnd();
+        }
+
+        $row = $q->get()->getRowArray();
+        if ($row === null) {
+            throw new DomainError('Posting aktivitas tidak ditemukan atau Anda tidak memiliki akses.');
+        }
+
+        if ($incrementView) {
+            $db->query('UPDATE posts SET view_count = view_count + 1 WHERE id = ?', [$postId]);
+            $row['view_count'] = ((int) ($row['view_count'] ?? 0)) + 1;
+        }
+
+        $post              = $this->hydrate($user, [$row])[0];
+        $post['school_id'] = $row['school_id'];
+
+        $comments = $db->table('post_comments pc')
+            ->select('pc.id, pc.post_id, pc.author_id, pc.body, pc.created_at, u.full_name AS author_name, u.role AS author_role')
+            ->join('users u', 'u.id = pc.author_id')
+            ->where('pc.post_id', $postId)
+            ->where('pc.deleted_at', null)
+            ->orderBy('pc.created_at', 'ASC')
+            ->get()->getResultArray();
+
+        $commentIds      = array_column($comments, 'id');
+        $cLikeCounts     = [];
+        $cLikedByMe      = [];
+        if ($commentIds !== []) {
+            foreach ($db->table('post_comment_likes')
+                ->select('comment_id, COUNT(*) AS cnt')
+                ->whereIn('comment_id', $commentIds)
+                ->groupBy('comment_id')
+                ->get()->getResultArray() as $cl) {
+                $cLikeCounts[$cl['comment_id']] = (int) $cl['cnt'];
+            }
+            foreach ($db->table('post_comment_likes')
+                ->select('comment_id')
+                ->whereIn('comment_id', $commentIds)
+                ->where('user_id', $user['id'])
+                ->get()->getResultArray() as $clm) {
+                $cLikedByMe[$clm['comment_id']] = true;
+            }
+        }
+
+        foreach ($comments as &$c) {
+            $c['can_delete']  = $c['author_id'] === $user['id'] || in_array($user['role'], ['admin', 'owner'], true);
+            $c['like_count']  = $cLikeCounts[$c['id']] ?? 0;
+            $c['liked_by_me'] = isset($cLikedByMe[$c['id']]);
+        }
+        unset($c);
+
+        $post['comments']      = $comments;
+        $post['comment_count'] = count($comments);
+
+        return $post;
+    }
+
+    /**
+     * Tambahkan komentar pada posting aktivitas yang berhak dilihat pengguna.
+     *
+     * @param array<string, mixed> $user
+     */
+    public function addComment(array $user, string $postId, string $body): string
+    {
+        $post = $this->getDetail($user, $postId, false);
+        $body = trim($body);
+        if ($body === '' || mb_strlen($body) > 1500) {
+            throw new DomainError('Komentar wajib diisi (maks. 1.500 karakter).');
+        }
+
+        $id = Uuid::v7();
+        db_connect()->table('post_comments')->insert([
+            'id'         => $id,
+            'post_id'    => $postId,
+            'school_id'  => $post['school_id'],
+            'author_id'  => $user['id'],
+            'body'       => $body,
+            'created_at' => now_utc(),
+        ]);
+
+        audit('post.comment', 'post', $postId, ['comment_id' => $id], (string) $post['school_id']);
+
+        return $id;
+    }
+
+    /**
+     * Hapus komentar (penulis sendiri, admin cabang, atau direktris).
+     *
+     * @param array<string, mixed> $user
+     */
+    public function deleteComment(array $user, string $postId, string $commentId): void
+    {
+        $post = $this->getDetail($user, $postId, false);
+        $db   = db_connect();
+        $row  = $db->table('post_comments')
+            ->where('id', $commentId)
+            ->where('post_id', $postId)
+            ->where('deleted_at', null)
+            ->get()->getRowArray();
+
+        if ($row === null) {
+            throw new DomainError('Komentar tidak ditemukan.');
+        }
+        if ($row['author_id'] !== $user['id'] && ! in_array($user['role'], ['admin', 'owner'], true)) {
+            throw new AccessDenied('Anda tidak memiliki izin menghapus komentar ini.');
+        }
+
+        $db->table('post_comments')->where('id', $commentId)->update(['deleted_at' => now_utc()]);
+        audit('post.comment_delete', 'post', $postId, ['comment_id' => $commentId], (string) $post['school_id']);
+    }
+
+    /**
+     * Toggle reaksi Love / Like pada posting aktivitas (mematuhi isolasi akses posting).
+     *
+     * @param array<string, mixed> $user
+     *
+     * @return array{liked:bool, like_count:int}
+     */
+    public function toggleLike(array $user, string $postId): array
+    {
+        $post   = $this->getDetail($user, $postId, false);
+        $db     = db_connect();
+        $exists = $db->table('post_likes')
+            ->where('post_id', $postId)
+            ->where('user_id', $user['id'])
+            ->countAllResults() > 0;
+
+        if ($exists) {
+            $db->table('post_likes')->where('post_id', $postId)->where('user_id', $user['id'])->delete();
+            $liked = false;
+        } else {
+            $db->query(
+                'INSERT IGNORE INTO post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)',
+                [$postId, $user['id'], now_utc()]
+            );
+            $liked = true;
+
+            // Kirim notifikasi dalam aplikasi + push FCM ke pemosting jika bukan menyukai posting sendiri
+            $authorId = (string) ($post['author']['id'] ?? '');
+            if ($authorId !== '' && $authorId !== (string) $user['id']) {
+                try {
+                    (new NotificationService())->notify(
+                        [$authorId],
+                        'feed.like',
+                        'Aktivitas Disukai',
+                        ($user['full_name'] ?: 'Seseorang') . ' menyukai postingan aktivitas Anda.',
+                        site_url('feed/' . $postId),
+                        ['post_id' => $postId]
+                    );
+                } catch (Throwable) {
+                    // Jangan gagalkan aksi like bila push notification gagal
+                }
+            }
+        }
+
+        $count = (int) $db->table('post_likes')->where('post_id', $postId)->countAllResults();
+
+        return ['liked' => $liked, 'like_count' => $count];
+    }
+
+    /**
+     * Daftar pengguna yang menyukai (Love/Like) sebuah posting aktivitas.
+     *
+     * @param array<string, mixed> $user
+     *
+     * @return list<array{id:string, name:string, initials:string, role_label:string, time_ago:string}>
+     */
+    public function listLikes(array $user, string $postId): array
+    {
+        $this->getDetail($user, $postId, false);
+        $rows = db_connect()->table('post_likes pl')
+            ->select('u.id, u.full_name, u.role, pl.created_at')
+            ->join('users u', 'u.id = pl.user_id')
+            ->where('pl.post_id', $postId)
+            ->where('u.deleted_at', null)
+            ->orderBy('pl.created_at', 'DESC')
+            ->limit(100)
+            ->get()->getResultArray();
+
+        $roleMap = [
+            'owner'   => 'Direktris',
+            'admin'   => 'Admin',
+            'teacher' => 'Guru',
+            'parent'  => 'Wali',
+        ];
+
+        $out = [];
+        foreach ($rows as $r) {
+            $name  = (string) ($r['full_name'] ?: 'Pengguna');
+            $out[] = [
+                'id'         => (string) $r['id'],
+                'name'       => $name,
+                'initials'   => initials($name),
+                'role_label' => $roleMap[$r['role']] ?? ucfirst((string) $r['role']),
+                'time_ago'   => relative_time((string) $r['created_at']),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Toggle reaksi Love / Like pada komentar tertentu.
+     *
+     * @param array<string, mixed> $user
+     *
+     * @return array{liked:bool, like_count:int}
+     */
+    public function toggleCommentLike(array $user, string $postId, string $commentId): array
+    {
+        $this->getDetail($user, $postId, false);
+        $db      = db_connect();
+        $comment = $db->table('post_comments')
+            ->select('id, author_id')
+            ->where('id', $commentId)
+            ->where('post_id', $postId)
+            ->where('deleted_at', null)
+            ->get()->getRowArray();
+
+        if ($comment === null) {
+            throw new DomainError('Komentar tidak ditemukan.');
+        }
+
+        $exists = $db->table('post_comment_likes')
+            ->where('comment_id', $commentId)
+            ->where('user_id', $user['id'])
+            ->countAllResults() > 0;
+
+        if ($exists) {
+            $db->table('post_comment_likes')->where('comment_id', $commentId)->where('user_id', $user['id'])->delete();
+            $liked = false;
+        } else {
+            $db->query(
+                'INSERT IGNORE INTO post_comment_likes (comment_id, user_id, created_at) VALUES (?, ?, ?)',
+                [$commentId, $user['id'], now_utc()]
+            );
+            $liked = true;
+
+            $authorId = (string) ($comment['author_id'] ?? '');
+            if ($authorId !== '' && $authorId !== (string) $user['id']) {
+                try {
+                    (new NotificationService())->notify(
+                        [$authorId],
+                        'feed.comment_like',
+                        'Komentar Disukai',
+                        ($user['full_name'] ?: 'Seseorang') . ' menyukai komentar Anda.',
+                        site_url('feed/' . $postId . '#comments'),
+                        ['post_id' => $postId, 'comment_id' => $commentId]
+                    );
+                } catch (Throwable) {
+                }
+            }
+        }
+
+        $count = (int) $db->table('post_comment_likes')->where('comment_id', $commentId)->countAllResults();
+
+        return ['liked' => $liked, 'like_count' => $count];
+    }
+
+    /**
+     * Daftar pengguna yang menyukai komentar tertentu.
+     *
+     * @param array<string, mixed> $user
+     *
+     * @return list<array{id:string, name:string, initials:string, role_label:string, time_ago:string}>
+     */
+    public function listCommentLikes(array $user, string $postId, string $commentId): array
+    {
+        $this->getDetail($user, $postId, false);
+        $rows = db_connect()->table('post_comment_likes pcl')
+            ->select('u.id, u.full_name, u.role, pcl.created_at')
+            ->join('users u', 'u.id = pcl.user_id')
+            ->where('pcl.comment_id', $commentId)
+            ->where('u.deleted_at', null)
+            ->orderBy('pcl.created_at', 'DESC')
+            ->limit(100)
+            ->get()->getResultArray();
+
+        $roleMap = ['owner' => 'Direktris', 'admin' => 'Admin', 'teacher' => 'Guru', 'parent' => 'Wali'];
+        $out     = [];
+        foreach ($rows as $r) {
+            $name  = (string) ($r['full_name'] ?: 'Pengguna');
+            $out[] = [
+                'id'         => (string) $r['id'],
+                'name'       => $name,
+                'initials'   => initials($name),
+                'role_label' => $roleMap[$r['role']] ?? ucfirst((string) $r['role']),
+                'time_ago'   => relative_time((string) $r['created_at']),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * @param list<string> $studentIds
      */
     private function scopeToStudents(BaseBuilder $q, array $studentIds): void
@@ -181,6 +510,34 @@ final class FeedService
             }
         }
 
+        $commentCounts = [];
+        foreach ($db->table('post_comments')
+            ->select('post_id, COUNT(*) AS cnt')
+            ->whereIn('post_id', $ids)
+            ->where('deleted_at', null)
+            ->groupBy('post_id')
+            ->get()->getResultArray() as $cc) {
+            $commentCounts[$cc['post_id']] = (int) $cc['cnt'];
+        }
+
+        $likeCounts = [];
+        foreach ($db->table('post_likes')
+            ->select('post_id, COUNT(*) AS cnt')
+            ->whereIn('post_id', $ids)
+            ->groupBy('post_id')
+            ->get()->getResultArray() as $lc) {
+            $likeCounts[$lc['post_id']] = (int) $lc['cnt'];
+        }
+
+        $likedMap = [];
+        foreach ($db->table('post_likes')
+            ->select('post_id')
+            ->whereIn('post_id', $ids)
+            ->where('user_id', $user['id'])
+            ->get()->getResultArray() as $lm) {
+            $likedMap[$lm['post_id']] = true;
+        }
+
         $out = [];
         foreach ($posts as $p) {
             $tagged    = $tags[$p['id']]['names'] ?? [];
@@ -188,19 +545,23 @@ final class FeedService
             $canManage = $p['author_id'] === $user['id'] || in_array($user['role'], ['admin', 'owner'], true);
 
             $out[] = [
-                'id'          => $p['id'],
-                'body'        => $p['body'],
-                'visibility'  => $p['visibility'],
-                'created_at'  => $p['created_at'],
-                'updated_at'  => $p['updated_at'] ?? null,
-                'author'      => ['id' => $p['author_id'], 'name' => $p['author_name'], 'role' => $p['author_role']],
-                'class'       => $p['class_id'] !== null ? ['id' => $p['class_id'], 'name' => $p['class_name']] : null,
-                'school_name' => $p['school_name'],
-                'audience'    => $this->audienceLabel($p, $tagged, $count, $user['role'] === 'parent'),
-                'tagged'      => $tagged,
-                'media'       => $media[$p['id']] ?? [],
-                'can_edit'    => $canManage,
-                'can_delete'  => $canManage,
+                'id'            => $p['id'],
+                'body'          => $p['body'],
+                'visibility'    => $p['visibility'],
+                'view_count'    => (int) ($p['view_count'] ?? 0),
+                'comment_count' => $commentCounts[$p['id']] ?? 0,
+                'like_count'    => $likeCounts[$p['id']] ?? 0,
+                'liked_by_me'   => isset($likedMap[$p['id']]),
+                'created_at'    => $p['created_at'],
+                'updated_at'    => $p['updated_at'] ?? null,
+                'author'        => ['id' => $p['author_id'], 'name' => $p['author_name'], 'role' => $p['author_role']],
+                'class'         => $p['class_id'] !== null ? ['id' => $p['class_id'], 'name' => $p['class_name']] : null,
+                'school_name'   => $p['school_name'],
+                'audience'      => $this->audienceLabel($p, $tagged, $count, $user['role'] === 'parent'),
+                'tagged'        => $tagged,
+                'media'         => $media[$p['id']] ?? [],
+                'can_edit'      => $canManage,
+                'can_delete'    => $canManage,
             ];
         }
 
