@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2F6F6B">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Tidak Ada Koneksi Internet — PSchool</title>
+  <style>
+    :root {
+      --primary-600: #2F6F6B;
+      --primary-700: #245855;
+      --primary-50: #EEF6F5;
+      --accent-500: #F2A541;
+      --neutral-900: #1C2226;
+      --neutral-600: #5B666B;
+      --neutral-200: #DFE4E6;
+      --neutral-100: #F4F6F6;
+      --success-600: #2E8B57;
+      --warning-600: #B7791F;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", Roboto, system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--neutral-900);
+      background: var(--neutral-100);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #FFFFFF;
+      border: 1px solid var(--neutral-200);
+      border-radius: 6px;
+      padding: 24px 20px;
+    }
+    .icon-wrap {
+      width: 52px;
+      height: 52px;
+      border-radius: 6px;
+      background: var(--primary-50);
+      color: var(--primary-600);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #FDF6EC;
+      color: var(--warning-600);
+      border: 1px solid #F3DEC0;
+      margin-bottom: 12px;
+    }
+    .status-pill.is-online {
+      background: #EDF7F1;
+      color: var(--success-600);
+      border-color: #C3E5D0;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: currentColor;
+    }
+    h1 {
+      font-size: 20px;
+      line-height: 1.4;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    p {
+      color: var(--neutral-600);
+      font-size: 16px;
+      margin-bottom: 16px;
+    }
+    .queue-box {
+      display: none;
+      background: var(--primary-50);
+      border: 1px solid #CBE0DE;
+      border-radius: 5px;
+      padding: 12px;
+      font-size: 14px;
+      color: var(--neutral-900);
+      margin-bottom: 16px;
+    }
+    .tips {
+      border-top: 1px solid var(--neutral-200);
+      padding-top: 16px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      color: var(--neutral-600);
+    }
+    .tips li {
+      margin-left: 18px;
+      margin-bottom: 6px;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 5px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1px solid transparent;
+      width: 100%;
+    }
+    .btn-primary {
+      background: var(--primary-600);
+      color: #FFFFFF;
+    }
+    .btn-primary:active { background: var(--primary-700); }
+    .btn-secondary {
+      background: #FFFFFF;
+      color: var(--neutral-900);
+      border-color: var(--neutral-200);
+    }
+    .meta {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--neutral-600);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="offline-title">
+    <div class="icon-wrap" aria-hidden="true">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="1" y1="1" x2="23" y2="23"></line>
+        <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+        <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+        <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+        <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+      </svg>
+    </div>
+
+    <div>
+      <span id="connPill" class="status-pill" role="status" aria-live="polite">
+        <span class="dot"></span>
+        <span id="connText">Perangkat sedang luring</span>
+      </span>
+    </div>
+
+    <h1 id="offline-title">Koneksi internet terputus</h1>
+    <p id="offline-desc">Halaman belum dapat dimuat karena jaringan tidak terjangkau. Begitu sinyal kembali stabil, aplikasi akan memuat ulang secara otomatis.</p>
+
+    <div id="queueBox" class="queue-box"></div>
+
+    <ul class="tips">
+      <li>Periksa koneksi Wi-Fi atau paket data seluler Anda.</li>
+      <li>Matikan mode pesawat bila tidak sengaja aktif.</li>
+      <li>Data absensi guru yang sudah disimpan tetap aman di perangkat ini.</li>
+    </ul>
+
+    <div class="actions">
+      <button type="button" id="retryBtn" class="btn btn-primary">Coba Muat Ulang</button>
+      <button type="button" id="backBtn" class="btn btn-secondary">Kembali ke Halaman Sebelumnya</button>
+    </div>
+
+    <div class="meta" id="lastCheck">Memantau status jaringan secara otomatis</div>
+  </main>
+
+  <script>
+    (function () {
+      var pill = document.getElementById('connPill');
+      var text = document.getElementById('connText');
+      var desc = document.getElementById('offline-desc');
+      var retryBtn = document.getElementById('retryBtn');
+      var backBtn = document.getElementById('backBtn');
+      var queueBox = document.getElementById('queueBox');
+      var lastCheck = document.getElementById('lastCheck');
+
+      try {
+        var raw = localStorage.getItem('ps_offline_att_queue');
+        var q = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(q) && q.length > 0) {
+          queueBox.style.display = 'block';
+          queueBox.textContent = q.length + ' lembar absensi tersimpan di perangkat dan akan dikirim otomatis saat daring.';
+        }
+      } catch (e) {}
+
+      function tryReconnect() {
+        retryBtn.disabled = true;
+        retryBtn.textContent = 'Memeriksa koneksi...';
+        fetch('./api/v1/health', { cache: 'no-store' })
+          .then(function (r) {
+            if (r.ok) {
+              pill.classList.add('is-online');
+              text.textContent = 'Koneksi tersambung kembali';
+              desc.textContent = 'Mengarahkan Anda kembali ke halaman aplikasi...';
+              var target = sessionStorage.getItem('ps_last_url') || './dashboard';
+              window.location.replace(target);
+              return;
+            }
+            throw new Error('offline');
+          })
+          .catch(function () {
+            retryBtn.disabled = false;
+            retryBtn.textContent = 'Coba Muat Ulang';
+            var now = new Date();
+            lastCheck.textContent = 'Pemeriksaan terakhir pukul ' +
+              String(now.getHours()).padStart(2, '0') + '.' + String(now.getMinutes()).padStart(2, '0');
+          });
+      }
+
+      retryBtn.addEventListener('click', tryReconnect);
+      backBtn.addEventListener('click', function () {
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.location.href = './dashboard';
+        }
+      });
+
+      window.addEventListener('online', tryReconnect);
+      if (navigator.onLine) {
+        tryReconnect();
+      }
+    })();
+  </script>
+</body>
+</html>

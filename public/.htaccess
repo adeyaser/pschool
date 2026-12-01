@@ -1,0 +1,53 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+	Options +FollowSymlinks
+	RewriteEngine On
+
+	# Redirect trailing slashes
+	RewriteCond %{REQUEST_FILENAME} !-d
+	RewriteCond %{REQUEST_URI} (.+)/$
+	RewriteRule ^ %1 [L,R=301]
+
+	# Front controller
+	RewriteCond %{REQUEST_FILENAME} !-f
+	RewriteCond %{REQUEST_FILENAME} !-d
+	RewriteRule ^([\s\S]*)$ index.php/$1 [L,NC,QSA]
+
+	# Teruskan header Authorization (Bearer token REST API)
+	RewriteCond %{HTTP:Authorization} .
+	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+	ErrorDocument 404 index.php
+</IfModule>
+
+ServerSignature Off
+
+# ---- Performa: kompresi teks ----
+<IfModule mod_deflate.c>
+	AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+
+AddType application/manifest+json .webmanifest
+AddType font/woff2 .woff2
+AddType image/webp .webp
+
+# ---- Performa: cache aset statis. Aset diberi versi (?v=) sehingga aman di-cache lama ----
+<IfModule mod_headers.c>
+	<FilesMatch "\.(css|js|woff2|svg|png|webp|ico)$">
+		Header set Cache-Control "public, max-age=31536000, immutable"
+	</FilesMatch>
+	# Service worker & manifest harus selalu dicek ulang
+	<FilesMatch "^(sw\.js|manifest\.webmanifest|offline\.html)$">
+		Header set Cache-Control "no-cache"
+	</FilesMatch>
+	<FilesMatch "^sw\.js$">
+		Header set Service-Worker-Allowed "/"
+	</FilesMatch>
+	Header setifempty X-Content-Type-Options "nosniff"
+	Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+	Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	Header always unset X-Powered-By
+</IfModule>

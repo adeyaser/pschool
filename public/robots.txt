@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /m/
+Disallow: /webhooks/
+
+Sitemap: http://localhost/pschool/sitemap.xml
+
