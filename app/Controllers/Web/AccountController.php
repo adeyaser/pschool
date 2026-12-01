@@ -62,6 +62,59 @@ class AccountController extends BaseController
         return $this->response->setJSON(['ok' => true]);
     }
 
+    public function testPush(): RedirectResponse
+    {
+        $user = Auth::require();
+        $cfg  = config(Pschool::class);
+
+        if (! $cfg->fcmWebEnabled()) {
+            return redirect()->to(site_url('notifications'))
+                ->with('error', 'FCM Web belum lengkap di .env (periksa pschool.fcmWebApiKey, fcmWebAppId, fcmWebVapidKey).');
+        }
+        if (! $cfg->fcmEnabled()) {
+            return redirect()->to(site_url('notifications'))
+                ->with('error', 'FCM Server belum aktif: pastikan pschool.fcmProjectId terisi di .env dan file "' . $cfg->fcmServiceAccountPath . '" sudah diunggah ke folder writable/ di server hosting.');
+        }
+
+        $devices = db_connect()->table('devices')->where('user_id', $user['id'])->get()->getResultArray();
+        if ($devices === []) {
+            return redirect()->to(site_url('notifications'))
+                ->with('error', 'Perangkat browser ini belum terdaftar. Klik tombol "Aktifkan Push Perangkat" terlebih dahulu.');
+        }
+
+        $fcm = new \App\Libraries\FcmClient();
+        $ok  = 0;
+        $err = '';
+        foreach ($devices as $d) {
+            try {
+                $res = $fcm->send(
+                    (string) $d['fcm_token'],
+                    'Tes Push Notification — ' . app_brand()['app_short_name'],
+                    'Halo ' . ($user['full_name'] ?: 'Pengguna') . ', FCM Push di server ini berjalan normal!',
+                    ['type' => 'test'],
+                    'notifications'
+                );
+                if ($res === \App\Libraries\FcmClient::RESULT_OK) {
+                    $ok++;
+                } elseif ($res === \App\Libraries\FcmClient::RESULT_INVALID) {
+                    $err = 'Token perangkat kedaluwarsa (UNREGISTERED). Klik "Aktifkan Push Perangkat" ulang.';
+                } else {
+                    $err = 'Firebase menolak pengiriman (cek writable/logs/ untuk detail HTTP).';
+                }
+            } catch (\Throwable $e) {
+                $err = $e->getMessage();
+            }
+        }
+
+        if ($ok > 0) {
+            return redirect()->to(site_url('notifications'))
+                ->with('success', "Tes Push FCM berhasil dikirim ke {$ok} perangkat terdaftar.");
+        }
+
+        return redirect()->to(site_url('notifications'))
+            ->with('error', 'Gagal mengirim Tes Push FCM: ' . ($err ?: 'Kesalahan tidak diketahui.'));
+    }
+
     public function profile(): string
     {
         $user     = Auth::require();

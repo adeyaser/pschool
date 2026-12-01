@@ -794,6 +794,7 @@ final class FeedService
             $media->delete($rm['thumb_key']);
         }
 
+        $this->notifyAudience($postId, $schoolId, $classId, $visibility, $studentIds, $user['full_name'], true);
         audit('post.update', 'post', $postId, ['added_media' => count($stored), 'removed_media' => count($toRemoveRows)], $schoolId);
     }
 
@@ -862,23 +863,24 @@ final class FeedService
     }
 
     /** @param list<string> $studentIds */
-    private function notifyAudience(string $postId, string $schoolId, ?string $classId, string $visibility, array $studentIds, string $author): void
+    private function notifyAudience(string $postId, string $schoolId, ?string $classId, string $visibility, array $studentIds, string $author, bool $isUpdate = false): void
     {
         $db = db_connect();
         if ($classId === null) {
             $q = $db->table('guardianships g')->distinct()->select('g.user_id')
                 ->join('students s', 's.id = g.student_id')->where('s.school_id', $schoolId)->where('s.deleted_at', null);
-            $title = 'Pengumuman baru';
+            $title = $isUpdate ? 'Pengumuman diperbarui' : 'Pengumuman baru';
         } elseif ($visibility === 'tagged_only') {
             $q     = $db->table('guardianships g')->distinct()->select('g.user_id')->whereIn('g.student_id', $studentIds);
-            $title = 'Aktivitas baru untuk anak Anda';
+            $title = $isUpdate ? 'Aktivitas anak Anda diperbarui' : 'Aktivitas baru untuk anak Anda';
         } else {
             $q = $db->table('guardianships g')->distinct()->select('g.user_id')
                 ->join('enrollments e', 'e.student_id = g.student_id')->where('e.class_id', $classId)->where('e.ends_on', null);
-            $title = 'Aktivitas baru di kelas';
+            $title = $isUpdate ? 'Aktivitas kelas diperbarui' : 'Aktivitas baru di kelas';
         }
         $userIds = array_column($q->get()->getResultArray(), 'user_id');
-        (new NotificationService())->notify($userIds, 'post', $title, "{$author} membagikan aktivitas.", 'feed', ['post_id' => $postId]);
+        $body    = $isUpdate ? "{$author} memperbarui aktivitas." : "{$author} membagikan aktivitas.";
+        (new NotificationService())->notify($userIds, 'post', $title, $body, 'feed/' . $postId, ['post_id' => $postId]);
     }
 
     /** @param array<string, mixed> $user */

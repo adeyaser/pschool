@@ -148,6 +148,7 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     // Notifikasi, FCM Web, Profil, & Dokumentasi REST API
     $routes->get('notifications', 'Web\AccountController::notifications');
     $routes->post('notifications/read', 'Web\AccountController::markRead');
+    $routes->post('notifications/test-push', 'Web\AccountController::testPush');
     $routes->post('devices/register', 'Web\AccountController::registerDevice');
 
     $routes->get('profile', 'Web\AccountController::profile');

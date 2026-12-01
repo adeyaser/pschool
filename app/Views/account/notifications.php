@@ -9,8 +9,12 @@
 <div class="narrow-col stack-lg">
   <div class="row-between">
     <h1>Notifikasi</h1>
-    <div class="row" style="gap:8px">
+    <div class="row" style="gap:8px;flex-wrap:wrap">
       <button type="button" id="enableFcmPushBtn" class="btn btn-sm btn-secondary"><?= icon('bell', 16) ?> Aktifkan Push Perangkat</button>
+      <form method="post" action="<?= site_url('notifications/test-push') ?>" style="margin:0">
+        <?= csrf_field() ?>
+        <button type="submit" class="btn btn-sm btn-primary">Tes Push</button>
+      </form>
       <?php if ($notifications !== []): ?>
         <form method="post" action="<?= site_url('notifications/read') ?>">
           <?= csrf_field() ?>
