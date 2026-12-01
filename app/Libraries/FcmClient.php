@@ -27,10 +27,13 @@ final class FcmClient
      */
     public function send(string $token, string $title, string $body, array $data = [], ?string $link = null): string
     {
+        $brand   = (new \App\Services\SettingService())->get();
+        $iconUrl = (string) ($brand['icon_192_url'] ?: base_url('assets/icons/icon-192.png'));
+
         $message = [
             'token'        => $token,
             'notification' => ['title' => $title, 'body' => $body],
-            'data'         => array_map('strval', $data),
+            'data'         => array_map('strval', $data) + ['icon' => $iconUrl],
             'android'      => ['priority' => 'high', 'notification' => ['channel_id' => 'default']],
             'apns'         => ['payload' => ['aps' => ['sound' => 'default']]],
         ];
@@ -40,7 +43,8 @@ final class FcmClient
             'notification' => [
                 'title' => $title,
                 'body'  => $body,
-                'icon'  => base_url('assets/icons/icon-192.png'),
+                'icon'  => $iconUrl,
+                'badge' => $iconUrl,
             ],
         ];
 
