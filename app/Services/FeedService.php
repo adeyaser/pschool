@@ -671,7 +671,7 @@ final class FeedService
             throw $e;
         }
 
-        $this->notifyAudience($postId, $schoolId, $classId, $visibility, $studentIds, $user['full_name']);
+        $this->notifyAudience($postId, $schoolId, $classId, $visibility, $studentIds, $user['full_name'], $body, false);
         audit('post.create', 'post', $postId, ['media' => count($stored)], $schoolId);
 
         return $postId;
@@ -794,7 +794,7 @@ final class FeedService
             $media->delete($rm['thumb_key']);
         }
 
-        $this->notifyAudience($postId, $schoolId, $classId, $visibility, $studentIds, $user['full_name'], true);
+        $this->notifyAudience($postId, $schoolId, $classId, $visibility, $studentIds, $user['full_name'], $body, true);
         audit('post.update', 'post', $postId, ['added_media' => count($stored), 'removed_media' => count($toRemoveRows)], $schoolId);
     }
 
@@ -863,24 +863,83 @@ final class FeedService
     }
 
     /** @param list<string> $studentIds */
-    private function notifyAudience(string $postId, string $schoolId, ?string $classId, string $visibility, array $studentIds, string $author, bool $isUpdate = false): void
-    {
+    private function notifyAudience(
+        string $postId,
+        string $schoolId,
+        ?string $classId,
+        string $visibility,
+        array $studentIds,
+        string $author,
+        string $postBody = '',
+        bool $isUpdate = false
+    ): void {
         $db = db_connect();
-        if ($classId === null) {
-            $q = $db->table('guardianships g')->distinct()->select('g.user_id')
-                ->join('students s', 's.id = g.student_id')->where('s.school_id', $schoolId)->where('s.deleted_at', null);
-            $title = $isUpdate ? 'Pengumuman diperbarui' : 'Pengumuman baru';
-        } elseif ($visibility === 'tagged_only') {
-            $q     = $db->table('guardianships g')->distinct()->select('g.user_id')->whereIn('g.student_id', $studentIds);
-            $title = $isUpdate ? 'Aktivitas anak Anda diperbarui' : 'Aktivitas baru untuk anak Anda';
-        } else {
-            $q = $db->table('guardianships g')->distinct()->select('g.user_id')
-                ->join('enrollments e', 'e.student_id = g.student_id')->where('e.class_id', $classId)->where('e.ends_on', null);
-            $title = $isUpdate ? 'Aktivitas kelas diperbarui' : 'Aktivitas baru di kelas';
+        $className = null;
+        if ($classId !== null) {
+            $className = $db->table('classes')->select('name')->where('id', $classId)->get()->getRow('name');
+            $className = is_string($className) && trim($className) !== '' ? trim($className) : null;
         }
-        $userIds = array_column($q->get()->getResultArray(), 'user_id');
-        $body    = $isUpdate ? "{$author} memperbarui aktivitas." : "{$author} membagikan aktivitas.";
-        (new NotificationService())->notify($userIds, 'post', $title, $body, 'feed/' . $postId, ['post_id' => $postId]);
+
+        // Ambil pasangan (wali -> nama anaknya sendiri) agar setiap wali hanya melihat nama anaknya (privasi anak terjaga).
+        if ($classId === null) {
+            $q = $db->table('guardianships g')
+                ->select('g.user_id, s.full_name, s.nickname')
+                ->join('students s', 's.id = g.student_id')
+                ->where('s.school_id', $schoolId)
+                ->where('s.deleted_at', null);
+        } elseif ($visibility === 'tagged_only') {
+            $q = $db->table('guardianships g')
+                ->select('g.user_id, s.full_name, s.nickname')
+                ->join('students s', 's.id = g.student_id')
+                ->whereIn('g.student_id', $studentIds)
+                ->where('s.deleted_at', null);
+        } else {
+            $q = $db->table('guardianships g')
+                ->select('g.user_id, s.full_name, s.nickname')
+                ->join('students s', 's.id = g.student_id')
+                ->join('enrollments e', 'e.student_id = g.student_id')
+                ->where('e.class_id', $classId)
+                ->where('e.ends_on', null)
+                ->where('s.deleted_at', null);
+        }
+
+        $byGuardian = [];
+        foreach ($q->get()->getResultArray() as $row) {
+            $uid   = (string) $row['user_id'];
+            $cName = trim((string) ($row['nickname'] ?: $row['full_name']));
+            if ($cName !== '') {
+                $byGuardian[$uid][$cName] = true;
+            }
+        }
+
+        if ($byGuardian === []) {
+            return;
+        }
+
+        $storyClean   = trim((string) preg_replace('/\s+/', ' ', strip_tags($postBody)));
+        $storySnippet = $storyClean !== '' ? mb_strimwidth($storyClean, 0, 160, '...') : '';
+        $notifSvc     = new NotificationService();
+
+        foreach ($byGuardian as $uid => $childMap) {
+            $childNames = array_keys($childMap);
+            $childLabel = implode(' & ', $childNames);
+
+            if ($classId === null) {
+                $title = ($isUpdate ? 'Pembaruan Pengumuman' : 'Pengumuman Sekolah') . ($childLabel !== '' ? " · {$childLabel}" : '');
+            } else {
+                $prefix = $isUpdate ? 'Pembaruan Aktivitas' : 'Aktivitas';
+                $title  = $prefix . ($childLabel !== '' ? " {$childLabel}" : ' Anak') . ($className !== null ? " ({$className})" : '');
+            }
+
+            if ($storySnippet !== '') {
+                $body = "{$author}: {$storySnippet}";
+            } else {
+                $aksi = $isUpdate ? 'memperbarui' : 'membagikan';
+                $body = "{$author} {$aksi} foto/video kegiatan" . ($childLabel !== '' ? " {$childLabel}" : '') . '.';
+            }
+
+            $notifSvc->notify([$uid], 'post', $title, $body, 'feed/' . $postId, ['post_id' => $postId]);
+        }
     }
 
     /** @param array<string, mixed> $user */

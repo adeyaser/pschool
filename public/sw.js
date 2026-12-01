@@ -1,5 +1,5 @@
 /* PSchool Service Worker — App Shell Cache, Offline Fallback, & Web Push FCM */
-const CACHE_NAME = 'pschool-shell-v4';
+const CACHE_NAME = 'pschool-shell-v5';
 const OFFLINE_URL = './offline.html';
 const PRECACHE = [
   OFFLINE_URL,
@@ -73,7 +73,7 @@ self.addEventListener('push', (event) => {
   const title = notif.title || data.title || 'PSchool';
   const body  = notif.body || data.body || 'Ada pembaruan baru untuk Anda.';
   const link  = data.link || './dashboard';
-  const icon  = notif.icon || data.icon || './assets/icons/icon-192.png';
+  const icon  = notif.icon || data.icon || './favicon.ico';
 
   event.waitUntil(
     Promise.all([

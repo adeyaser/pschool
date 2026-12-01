@@ -426,7 +426,7 @@ $inlineVars  = sprintf(
   <!-- Lightbox Foto & Snackbar -->
   <div class="lightbox" id="psLightbox" role="dialog" aria-modal="true" aria-label="Pratinjau foto">
     <button type="button" class="lightbox-close" data-lightbox-close aria-label="Tutup pratinjau">&times;</button>
-    <img id="psLightboxImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="1" height="1" alt="Pratinjau foto aktivitas">
+    <img id="psLightboxImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Pratinjau foto aktivitas">
   </div>
   <div class="snackbar" id="psSnackbar" role="status" aria-live="polite"></div>
 

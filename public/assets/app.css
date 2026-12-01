@@ -1315,7 +1315,14 @@ textarea.input {
   gap: var(--sp-2);
 }
 .media-grid--multi {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
+  gap: var(--sp-3);
+}
+@media (min-width: 640px) {
+  .media-grid--multi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
 }
 
 .media-frame {
@@ -1590,8 +1597,8 @@ textarea.input {
 .lightbox {
   position: fixed;
   inset: 0;
-  z-index: 90;
-  background: rgba(28, 34, 38, 0.92);
+  z-index: 220;
+  background: rgba(15, 23, 42, 0.92);
   display: none;
   align-items: center;
   justify-content: center;
@@ -1599,10 +1606,14 @@ textarea.input {
 }
 .lightbox.is-open { display: flex; }
 .lightbox img {
-  max-width: 96vw;
-  max-height: 86dvh;
+  width: auto;
+  height: auto;
+  max-width: 94vw;
+  max-height: 84dvh;
   object-fit: contain;
+  display: block;
   border-radius: var(--r-sm);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 .lightbox-close {
   position: absolute;

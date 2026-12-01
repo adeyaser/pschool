@@ -192,17 +192,22 @@
 
   const lightbox = document.getElementById('psLightbox');
   const lightboxImg = document.getElementById('psLightboxImg');
+  const blankGif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   document.addEventListener('click', (e) => {
     const trigger = e.target.closest('[data-full-src]');
     if (trigger && lightbox && lightboxImg) {
       e.preventDefault();
-      lightboxImg.src = trigger.getAttribute('data-full-src');
+      const fullSrc = trigger.getAttribute('data-full-src') || trigger.getAttribute('src') || '';
+      lightboxImg.onerror = () => {
+        if (trigger.src && lightboxImg.src !== trigger.src) lightboxImg.src = trigger.src;
+      };
+      lightboxImg.src = fullSrc;
       lightboxImg.alt = trigger.getAttribute('alt') || 'Foto aktivitas';
       lightbox.classList.add('is-open');
     }
     if (lightbox && (e.target === lightbox || e.target.closest('[data-lightbox-close]'))) {
       lightbox.classList.remove('is-open');
-      if (lightboxImg) lightboxImg.src = '';
+      if (lightboxImg) lightboxImg.src = blankGif;
     }
   });
 
@@ -703,8 +708,9 @@
           }
         }
 
-        // Gunakan satu Service Worker terpadu (sw.js) untuk offline + push FCM
-        await navigator.serviceWorker.register(cfg.swUrl);
+        // Gunakan satu Service Worker terpadu (sw.js) untuk offline + push FCM & paksa cek versi terbaru
+        const regNew = await navigator.serviceWorker.register(cfg.swUrl);
+        if (regNew && regNew.update) regNew.update().catch(() => {});
         const swReg = await navigator.serviceWorker.ready;
         const messaging = window.firebase.messaging();
 

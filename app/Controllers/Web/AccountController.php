@@ -305,18 +305,22 @@ class AccountController extends BaseController
                 'messagingSenderId' => $cfg->fcmWebMessagingSenderId,
                 'appId'             => $cfg->fcmWebAppId,
             ], JSON_UNESCAPED_SLASHES);
-            $js .= <<<JS
+            $brand   = (new \App\Services\SettingService())->get();
+            $iconJs  = json_encode((string) ($brand['icon_192_url'] ?: base_url('assets/icons/icon-192.png')), JSON_UNESCAPED_SLASHES);
+            $js     .= <<<JS
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 firebase.initializeApp({$firebaseConfig});
 const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
   const n = payload.notification || {};
-  const link = (payload.data && payload.data.link) ? payload.data.link : './dashboard';
+  const d = payload.data || {};
+  const link = d.link ? d.link : './dashboard';
+  const icon = n.icon || d.icon || {$iconJs};
   self.registration.showNotification(n.title || 'PSchool', {
     body: n.body || '',
-    icon: './assets/icons/icon-192.png',
-    badge: './assets/icons/icon-192.png',
+    icon: icon,
+    badge: icon,
     data: { link }
   });
 });
