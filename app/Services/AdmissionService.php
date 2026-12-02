@@ -741,6 +741,39 @@ final class AdmissionService
         ];
     }
 
+    /**
+     * Hapus data prospek PDB beserta log aktivitas follow-up (tidak menghapus siswa aktif bila sudah dikonversi).
+     *
+     * @param array<string, mixed> $user
+     */
+    public function delete(array $user, string $id): void
+    {
+        $this->requireOperator($user);
+
+        $db   = db_connect();
+        $lead = $db->table('admission_leads')->where('id', $id)->get()->getRowArray();
+        if ($lead === null) {
+            throw new DomainError('Data prospek PDB tidak ditemukan.');
+        }
+
+        Access::assertSchool($user, (string) $lead['school_id']);
+
+        $db->transException(true)->transStart();
+        if ($db->tableExists('live_chat_sessions')) {
+            $db->table('live_chat_sessions')
+                ->where('admission_lead_id', $id)
+                ->update(['admission_lead_id' => null]);
+        }
+        $db->table('admission_activities')->where('lead_id', $id)->delete();
+        $db->table('admission_leads')->where('id', $id)->delete();
+        $db->transComplete();
+
+        audit('admission.delete', 'admission_lead', $id, [
+            'code'       => $lead['code'],
+            'child_name' => $lead['child_name'],
+        ], (string) $lead['school_id']);
+    }
+
     /** @param array<string, mixed> $user */
     private function requireOperator(array $user): void
     {

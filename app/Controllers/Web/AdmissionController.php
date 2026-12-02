@@ -136,6 +136,17 @@ class AdmissionController extends BaseController
         }
     }
 
+    public function delete(string $id): RedirectResponse
+    {
+        try {
+            (new AdmissionService())->delete(Auth::require(), $id);
+
+            return redirect()->to(site_url('pdb'))->with('success', 'Data prospek PDB berhasil dihapus.');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('pdb'))->with('error', $e->getMessage());
+        }
+    }
+
     /**
      * Formulir publik PDB Online (dapat diakses orang tua calon siswa tanpa login).
      */

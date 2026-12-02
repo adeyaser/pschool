@@ -352,6 +352,10 @@ $baseQuery = array_filter([
                     <?php elseif ($stageKey === 'enrolled' && ! empty($ld['converted_student_id'])): ?>
                       <a href="<?= site_url('children/' . $ld['converted_student_id']) ?>" class="btn btn-sm btn-primary">Profil</a>
                     <?php endif; ?>
+                    <form method="post" action="<?= site_url('pdb/' . $ld['id'] . '/delete') ?>" style="margin:0" onsubmit="return confirm('Hapus prospek PDB <?= esc($ld['child_name'], 'js') ?> (<?= esc($ld['code'], 'js') ?>)?')">
+                      <?= csrf_field() ?>
+                      <button type="submit" class="btn btn-sm btn-danger" title="Hapus prospek PDB">Hapus</button>
+                    </form>
                   </div>
                 </article>
               <?php endforeach; ?>
@@ -423,8 +427,14 @@ $baseQuery = array_filter([
                 </td>
                 <td data-label="Estimasi" style="font-weight:600"><?= esc(rupiah($ld['estimated_fee'])) ?></td>
                 <td data-label="Follow-Up"><?= ! empty($ld['next_followup_at']) ? esc(tgl($ld['next_followup_at'])) : '—' ?></td>
-                <td data-actions="1">
-                  <a href="<?= site_url('pdb/' . $ld['id']) ?>" class="btn btn-sm btn-secondary">Detail & Konversi</a>
+                <td data-label="Aksi" data-actions="1">
+                  <div class="row" style="gap:6px;flex-wrap:nowrap">
+                    <a href="<?= site_url('pdb/' . $ld['id']) ?>" class="btn btn-sm btn-secondary">Detail</a>
+                    <form method="post" action="<?= site_url('pdb/' . $ld['id'] . '/delete') ?>" style="margin:0" onsubmit="return confirm('Hapus prospek PDB <?= esc($ld['child_name'], 'js') ?> (<?= esc($ld['code'], 'js') ?>)?')">
+                      <?= csrf_field() ?>
+                      <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                    </form>
+                  </div>
                 </td>
               </tr>
             <?php endforeach; ?>

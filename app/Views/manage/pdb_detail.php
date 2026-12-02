@@ -45,6 +45,10 @@ $visitVal = ! empty($lead['visit_scheduled_at']) ? str_replace(' ', 'T', substr(
       <?php if ($isEnrolled && ! empty($lead['converted_student_id'])): ?>
         <a href="<?= site_url('children/' . $lead['converted_student_id']) ?>" class="btn btn-primary">Buka Profil Siswa Aktif &rarr;</a>
       <?php endif; ?>
+      <form method="post" action="<?= site_url('pdb/' . $lead['id'] . '/delete') ?>" style="margin:0" onsubmit="return confirm('Hapus prospek PDB <?= esc($lead['child_name'], 'js') ?> (<?= esc($lead['code'], 'js') ?>)? Tindakan ini tidak dapat dibatalkan.')">
+        <?= csrf_field() ?>
+        <button type="submit" class="btn btn-danger">Hapus Prospek</button>
+      </form>
     </div>
   </div>
 

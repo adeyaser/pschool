@@ -114,6 +114,7 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('pdb/(:segment)/stage', 'Web\AdmissionController::changeStage/$1', ['filter' => 'auth:admin,owner']);
     $routes->post('pdb/(:segment)/activities', 'Web\AdmissionController::addActivity/$1', ['filter' => 'auth:admin,owner']);
     $routes->post('pdb/(:segment)/convert', 'Web\AdmissionController::convert/$1', ['filter' => 'auth:admin,owner']);
+    $routes->post('pdb/(:segment)/delete', 'Web\AdmissionController::delete/$1', ['filter' => 'auth:admin,owner']);
 
     // Live Chat Native Pengunjung (Balas langsung dari dashboard + 1-klik ke Lead PDB)
     $routes->get('live-chat', 'Web\LiveChatController::index', ['filter' => 'auth:admin,owner']);
