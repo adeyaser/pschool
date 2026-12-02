@@ -648,6 +648,205 @@ final class SchoolService
         return $next;
     }
 
+    /**
+     * Perbarui data akun staf atau wali (kata sandi opsional).
+     *
+     * @param array<string, mixed> $actor
+     * @param array<string, mixed> $input
+     */
+    public function updateUser(array $actor, string $targetId, array $input): void
+    {
+        if (! in_array($actor['role'], ['admin', 'owner'], true)) {
+            throw new AccessDenied('Tidak diizinkan mengubah data akun.');
+        }
+
+        $db     = db_connect();
+        $target = $db->table('users')->where('id', $targetId)->where('deleted_at', null)->get()->getRowArray();
+        if ($target === null) {
+            throw new DomainError('Akun tidak ditemukan.');
+        }
+        if ($target['role'] === 'owner' && $actor['id'] !== $targetId) {
+            throw new AccessDenied('Akun direktris tidak dapat diubah dari menu ini.');
+        }
+        if ($actor['role'] === 'admin') {
+            if ($target['role'] === 'admin' || ($target['school_id'] !== null && $target['school_id'] !== $actor['school_id'])) {
+                throw new AccessDenied('Anda hanya dapat mengelola akun guru/wali di cabang Anda.');
+            }
+        }
+
+        $role = (string) ($target['role']);
+        if ($target['role'] !== 'owner' && $actor['id'] !== $targetId && ! empty($input['role'])) {
+            $requestedRole = (string) $input['role'];
+            $allowedRoles  = $actor['role'] === 'owner' ? ['admin', 'teacher', 'parent'] : ['teacher', 'parent'];
+            if (! in_array($requestedRole, $allowedRoles, true)) {
+                throw new AccessDenied('Peran akun yang dipilih tidak diizinkan.');
+            }
+            $role = $requestedRole;
+        }
+
+        $schoolId = $target['school_id'];
+        if (in_array($role, ['admin', 'teacher'], true)) {
+            $schoolId = $actor['role'] === 'owner'
+                ? (string) ($input['school_id'] ?? $target['school_id'] ?? '')
+                : (string) $actor['school_id'];
+            Access::assertSchool($actor, $schoolId);
+        } elseif ($role === 'parent') {
+            $schoolId = null;
+        }
+
+        $fullName = trim((string) ($input['full_name'] ?? ''));
+        $email    = mb_strtolower(trim((string) ($input['email'] ?? '')));
+        $phone    = AuthService::normalizePhone((string) ($input['phone'] ?? ''));
+        $password = (string) ($input['password'] ?? '');
+
+        $errors = [];
+        if ($fullName === '' || mb_strlen($fullName) > 150) {
+            $errors['full_name'] = 'Nama lengkap wajib diisi.';
+        }
+        if ($email === '' && $phone === '') {
+            $errors['contact'] = 'Isi email atau nomor HP.';
+        }
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $errors['email'] = 'Format email tidak valid.';
+        }
+        if ($phone !== '' && (strlen($phone) < 9 || strlen($phone) > 16)) {
+            $errors['phone'] = 'Nomor HP tidak valid.';
+        }
+        if ($password !== '' && mb_strlen($password) < 8) {
+            $errors['password'] = 'Kata sandi baru minimal 8 karakter.';
+        }
+
+        if ($email !== '' && $db->table('users')->select('id')->where('email', $email)->where('id !=', $targetId)->get()->getRow('id') !== null) {
+            $errors['email'] = 'Email sudah digunakan akun lain.';
+        }
+        if ($phone !== '' && $db->table('users')->select('id')->where('phone', $phone)->where('id !=', $targetId)->get()->getRow('id') !== null) {
+            $errors['phone'] = 'Nomor HP sudah digunakan akun lain.';
+        }
+        if ($errors !== []) {
+            throw new DomainError('Periksa kembali data akun.', $errors);
+        }
+
+        $data = [
+            'role'       => $role,
+            'school_id'  => $schoolId,
+            'full_name'  => $fullName,
+            'email'      => $email !== '' ? $email : null,
+            'phone'      => $phone !== '' ? $phone : null,
+            'updated_at' => now_utc(),
+        ];
+        if ($password !== '') {
+            $data['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+        }
+
+        $db->table('users')->where('id', $targetId)->update($data);
+        audit('user.update', 'user', $targetId, ['role' => $role], $schoolId);
+        Access::forget();
+    }
+
+    /**
+     * Soft-delete akun pengguna, nonaktifkan status, serta cabut token API & perangkat FCM.
+     *
+     * @param array<string, mixed> $actor
+     */
+    public function deleteUser(array $actor, string $targetId): void
+    {
+        if (! in_array($actor['role'], ['admin', 'owner'], true)) {
+            throw new AccessDenied('Tidak diizinkan menghapus akun.');
+        }
+        if ($actor['id'] === $targetId) {
+            throw new DomainError('Anda tidak dapat menghapus akun Anda sendiri.');
+        }
+
+        $db     = db_connect();
+        $target = $db->table('users')->where('id', $targetId)->where('deleted_at', null)->get()->getRowArray();
+        if ($target === null) {
+            throw new DomainError('Akun tidak ditemukan atau sudah dihapus.');
+        }
+        if ($target['role'] === 'owner') {
+            throw new AccessDenied('Akun direktris tidak dapat dihapus.');
+        }
+        if ($actor['role'] === 'admin') {
+            if ($target['role'] === 'admin' || ($target['school_id'] !== null && $target['school_id'] !== $actor['school_id'])) {
+                throw new AccessDenied('Anda hanya dapat menghapus akun guru/wali di cabang Anda.');
+            }
+        }
+
+        $now = now_utc();
+        $db->table('users')->where('id', $targetId)->update([
+            'status'     => 'inactive',
+            'deleted_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $db->table('api_tokens')->where('user_id', $targetId)->where('revoked_at', null)->update(['revoked_at' => $now]);
+        $db->table('devices')->where('user_id', $targetId)->delete();
+
+        audit('user.delete', 'user', $targetId, ['role' => $target['role'], 'full_name' => $target['full_name']], $target['school_id']);
+        Access::forget();
+    }
+
+    /**
+     * Daftar akun yang di-soft-delete sesuai cakupan RBAC.
+     *
+     * @param array<string, mixed> $actor
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listDeletedUsers(array $actor): array
+    {
+        if (! in_array($actor['role'], ['admin', 'owner'], true)) {
+            return [];
+        }
+
+        $q = db_connect()->table('users u')
+            ->select('u.id, u.school_id, u.role, u.full_name, u.phone, u.email, u.deleted_at, sc.name AS school_name')
+            ->join('schools sc', 'sc.id = u.school_id', 'left')
+            ->where('u.deleted_at IS NOT NULL', null, false)
+            ->orderBy('u.deleted_at', 'DESC')
+            ->limit(50);
+
+        if ($actor['role'] === 'admin') {
+            $q->where('u.role !=', 'admin')
+              ->where('u.role !=', 'owner')
+              ->groupStart()
+                ->where('u.school_id', $actor['school_id'])
+                ->orWhere('u.role', 'parent')
+              ->groupEnd();
+        }
+
+        return $q->get()->getResultArray();
+    }
+
+    /**
+     * Pulihkan akun yang pernah di-soft-delete.
+     *
+     * @param array<string, mixed> $actor
+     */
+    public function restoreUser(array $actor, string $targetId): void
+    {
+        if (! in_array($actor['role'], ['admin', 'owner'], true)) {
+            throw new AccessDenied('Tidak diizinkan memulihkan akun.');
+        }
+
+        $db     = db_connect();
+        $target = $db->table('users')->where('id', $targetId)->where('deleted_at IS NOT NULL', null, false)->get()->getRowArray();
+        if ($target === null) {
+            throw new DomainError('Akun terhapus tidak ditemukan.');
+        }
+        if ($actor['role'] === 'admin') {
+            if ($target['role'] === 'admin' || $target['role'] === 'owner' || ($target['school_id'] !== null && $target['school_id'] !== $actor['school_id'])) {
+                throw new AccessDenied('Anda hanya dapat memulihkan akun guru/wali di cabang Anda.');
+            }
+        }
+
+        $db->table('users')->where('id', $targetId)->update([
+            'deleted_at' => null,
+            'status'     => 'active',
+            'updated_at' => now_utc(),
+        ]);
+        audit('user.restore', 'user', $targetId, ['role' => $target['role'], 'full_name' => $target['full_name']], $target['school_id']);
+        Access::forget();
+    }
+
     private function decryptNotes(mixed $cipher): ?string
     {
         if (! is_string($cipher) || $cipher === '') {

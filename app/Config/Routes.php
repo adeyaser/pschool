@@ -142,6 +142,9 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
 
     $routes->get('users', 'Web\ManageController::users', ['filter' => 'auth:admin,owner']);
     $routes->post('users', 'Web\ManageController::storeUser', ['filter' => 'auth:admin,owner']);
+    $routes->post('users/(:segment)/update', 'Web\ManageController::updateUser/$1', ['filter' => 'auth:admin,owner']);
+    $routes->post('users/(:segment)/delete', 'Web\ManageController::deleteUser/$1', ['filter' => 'auth:admin,owner']);
+    $routes->post('users/(:segment)/restore', 'Web\ManageController::restoreUser/$1', ['filter' => 'auth:admin,owner']);
     $routes->post('users/(:segment)/toggle-status', 'Web\ManageController::toggleUserStatus/$1', ['filter' => 'auth:admin,owner']);
 
     $routes->get('privacy-requests', 'Web\ManageController::privacyRequests', ['filter' => 'auth:admin,owner']);

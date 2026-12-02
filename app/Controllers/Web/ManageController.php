@@ -160,12 +160,13 @@ class ManageController extends BaseController
         $branchId = $user['role'] === 'owner' ? ($this->request->getGet('school_id') ?: session('owner_branch')) : null;
 
         return $this->page('manage/users', [
-            'pageTitle' => 'Akun Staf & Wali',
-            'activeNav' => 'users',
-            'users'     => $svc->listUsers($user, is_string($role) ? $role : null, is_string($branchId) ? $branchId : null),
-            'branches'  => $user['role'] === 'owner' ? $svc->listBranches($user) : [],
-            'role'      => $role,
-            'branchId'  => $branchId,
+            'pageTitle'    => 'Akun Staf & Wali',
+            'activeNav'    => 'users',
+            'users'        => $svc->listUsers($user, is_string($role) ? $role : null, is_string($branchId) ? $branchId : null),
+            'deletedUsers' => $svc->listDeletedUsers($user),
+            'branches'     => $user['role'] === 'owner' ? $svc->listBranches($user) : [],
+            'role'         => $role,
+            'branchId'     => $branchId,
         ]);
     }
 
@@ -177,6 +178,39 @@ class ManageController extends BaseController
             return redirect()->to(site_url('users'))->with('success', 'Akun pengguna baru berhasil dibuat.');
         } catch (DomainError|AccessDenied $e) {
             return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    public function updateUser(string $id): RedirectResponse
+    {
+        try {
+            (new SchoolService())->updateUser(Auth::require(), $id, $this->request->getPost());
+
+            return redirect()->to(site_url('users'))->with('success', 'Data akun berhasil diperbarui.');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    public function deleteUser(string $id): RedirectResponse
+    {
+        try {
+            (new SchoolService())->deleteUser(Auth::require(), $id);
+
+            return redirect()->to(site_url('users'))->with('success', 'Akun berhasil dihapus (arsip soft-delete).');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('users'))->with('error', $e->getMessage());
+        }
+    }
+
+    public function restoreUser(string $id): RedirectResponse
+    {
+        try {
+            (new SchoolService())->restoreUser(Auth::require(), $id);
+
+            return redirect()->to(site_url('users'))->with('success', 'Akun berhasil dipulihkan dan diaktifkan kembali.');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('users'))->with('error', $e->getMessage());
         }
     }
 
