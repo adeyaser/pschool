@@ -94,7 +94,7 @@ $tVars   = sprintf(
             required
             class="input"
             value="<?= esc((string) old('login'), 'attr') ?>">
-          <span class="field-hint">Contoh: budi.santoso@gmail.com atau 08128000101</span>
+          <span class="field-hint">Masukkan alamat email atau nomor HP yang terdaftar</span>
         </div>
 
         <div class="field">
@@ -176,40 +176,6 @@ $tVars   = sprintf(
         <a href="<?= site_url('/') ?>">&larr; Kembali ke Beranda <?= esc($brand['app_name']) ?></a>
       </div>
     </section>
-
-    <?php if (ENVIRONMENT === 'development'): ?>
-      <section class="surface stack" style="font-size:0.8125rem">
-        <div style="font-weight:700;color:var(--neutral-900)">Akun Uji Multi-Cabang (Kata sandi: <code>Pschool2026!</code>)</div>
-        <div class="divide-list">
-          <div class="row-between">
-            <span><strong>Direktris (3 Cabang)</strong><br><span style="color:var(--neutral-600)">direktris@tunascendekia.sch.id</span></span>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="fillDemo('direktris@tunascendekia.sch.id')">Isi</button>
-          </div>
-          <div class="row-between">
-            <span><strong>Admin Kebayoran</strong><br><span style="color:var(--neutral-600)">admin.kbt@tunascendekia.sch.id</span></span>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="fillDemo('admin.kbt@tunascendekia.sch.id')">Isi</button>
-          </div>
-          <div class="row-between">
-            <span><strong>Admin BSD</strong><br><span style="color:var(--neutral-600)">admin.bsd@tunascendekia.sch.id</span></span>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="fillDemo('admin.bsd@tunascendekia.sch.id')">Isi</button>
-          </div>
-          <div class="row-between">
-            <span><strong>Guru TK A Bintang</strong><br><span style="color:var(--neutral-600)">guru.bintang@tunascendekia.sch.id</span></span>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="fillDemo('guru.bintang@tunascendekia.sch.id')">Isi</button>
-          </div>
-          <div class="row-between">
-            <span><strong>Wali (2 Anak: Arjuna & Kirana)</strong><br><span style="color:var(--neutral-600)">budi.santoso@gmail.com</span></span>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="fillDemo('budi.santoso@gmail.com')">Isi</button>
-          </div>
-        </div>
-      </section>
-      <script>
-        function fillDemo(email) {
-          document.getElementById('loginInput').value = email;
-          document.getElementById('passwordInput').value = 'Pschool2026!';
-        }
-      </script>
-    <?php endif; ?>
   </main>
 
   <script>
