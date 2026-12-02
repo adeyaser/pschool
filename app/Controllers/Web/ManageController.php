@@ -104,13 +104,15 @@ class ManageController extends BaseController
         $q        = $this->request->getGet('q') ?: null;
 
         return $this->page('manage/students', [
-            'pageTitle' => 'Daftar Siswa',
-            'activeNav' => 'students',
-            'students'  => $svc->listStudents($user, ['school_id' => $branchId, 'class_id' => $classId, 'q' => $q]),
-            'classes'   => $svc->listClasses($user, is_string($branchId) ? $branchId : null),
-            'branches'  => $user['role'] === 'owner' ? $svc->listBranches($user) : [],
-            'parents'   => in_array($user['role'], ['admin', 'owner'], true) ? $svc->listUsers($user, 'parent') : [],
-            'filter'    => ['school_id' => $branchId, 'class_id' => $classId, 'q' => $q],
+            'pageTitle'       => 'Daftar Siswa',
+            'activeNav'       => 'students',
+            'students'        => $svc->listStudents($user, ['school_id' => $branchId, 'class_id' => $classId, 'q' => $q]),
+            'deletedStudents' => in_array($user['role'], ['admin', 'owner'], true) ? $svc->listDeletedStudents($user, is_string($branchId) ? $branchId : null) : [],
+            'classes'         => $svc->listClasses($user, is_string($branchId) ? $branchId : null),
+            'allClasses'      => $user['role'] === 'owner' ? $svc->listClasses($user, null) : $svc->listClasses($user, null),
+            'branches'        => $user['role'] === 'owner' ? $svc->listBranches($user) : [],
+            'parents'         => in_array($user['role'], ['admin', 'owner'], true) ? $svc->listUsers($user, 'parent') : [],
+            'filter'          => ['school_id' => $branchId, 'class_id' => $classId, 'q' => $q],
         ]);
     }
 
@@ -145,10 +147,35 @@ class ManageController extends BaseController
     {
         try {
             $savedId = (new SchoolService())->saveStudent(Auth::require(), $this->request->getPost(), $id);
+            if ($this->request->getPost('redirect_to') === 'students') {
+                return redirect()->to(site_url('students'))->with('success', 'Data siswa disimpan.');
+            }
 
             return redirect()->to(site_url('children/' . $savedId))->with('success', 'Data siswa disimpan.');
         } catch (DomainError|AccessDenied $e) {
             return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    public function deleteStudent(string $id): RedirectResponse
+    {
+        try {
+            (new SchoolService())->deleteStudent(Auth::require(), $id);
+
+            return redirect()->to(site_url('students'))->with('success', 'Data siswa berhasil dihapus (arsip soft-delete).');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('students'))->with('error', $e->getMessage());
+        }
+    }
+
+    public function restoreStudent(string $id): RedirectResponse
+    {
+        try {
+            (new SchoolService())->restoreStudent(Auth::require(), $id);
+
+            return redirect()->to(site_url('students'))->with('success', 'Data siswa berhasil dipulihkan kembali.');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('students'))->with('error', $e->getMessage());
         }
     }
 

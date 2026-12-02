@@ -442,14 +442,16 @@ final class SchoolService
         }
 
         $payload = [
-            'full_name'       => $fullName,
-            'nickname'        => $nickname !== '' ? mb_substr($nickname, 0, 50) : null,
-            'gender'          => $gender,
-            'birth_date'      => $birthDate !== '' ? $birthDate : null,
-            'photo_consent'   => $consent,
-            'notes_encrypted' => $notes !== '' ? Services::encrypter()->encrypt($notes) : null,
-            'updated_at'      => now_utc(),
+            'full_name'     => $fullName,
+            'nickname'      => $nickname !== '' ? mb_substr($nickname, 0, 50) : null,
+            'gender'        => $gender,
+            'birth_date'    => $birthDate !== '' ? $birthDate : null,
+            'photo_consent' => $consent,
+            'updated_at'    => now_utc(),
         ];
+        if (array_key_exists('health_notes', $input)) {
+            $payload['notes_encrypted'] = $notes !== '' ? Services::encrypter()->encrypt($notes) : null;
+        }
 
         $db->transException(true)->transStart();
         if ($id === null) {
@@ -497,6 +499,86 @@ final class SchoolService
         audit('student.save', 'student', $id, ['photo_consent' => $consent], $schoolId);
 
         return $id;
+    }
+
+    /**
+     * Soft-delete data siswa (data historis absensi, tagihan, & feed tetap terjaga).
+     *
+     * @param array<string, mixed> $user
+     */
+    public function deleteStudent(array $user, string $id): void
+    {
+        if (! in_array($user['role'], ['admin', 'owner'], true)) {
+            throw new AccessDenied('Hanya admin atau direktris yang dapat menghapus data siswa.');
+        }
+
+        $db  = db_connect();
+        $row = $db->table('students')->where('id', $id)->where('deleted_at', null)->get()->getRowArray();
+        if ($row === null) {
+            throw new DomainError('Data siswa tidak ditemukan atau sudah dihapus.');
+        }
+        Access::assertSchool($user, (string) $row['school_id']);
+
+        $now = now_utc();
+        $db->table('students')->where('id', $id)->update([
+            'deleted_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        audit('student.delete', 'student', $id, ['full_name' => $row['full_name']], (string) $row['school_id']);
+        Access::forget();
+    }
+
+    /**
+     * Daftar siswa yang di-soft-delete sesuai cakupan cabang.
+     *
+     * @param array<string, mixed> $user
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listDeletedStudents(array $user, ?string $schoolId = null): array
+    {
+        if (! in_array($user['role'], ['admin', 'owner'], true)) {
+            return [];
+        }
+
+        $q = db_connect()->table('students s')
+            ->select('s.id, s.school_id, s.full_name, s.nickname, s.deleted_at, sc.name AS school_name, sc.code AS school_code')
+            ->join('schools sc', 'sc.id = s.school_id')
+            ->where('s.deleted_at IS NOT NULL', null, false)
+            ->orderBy('s.deleted_at', 'DESC')
+            ->limit(50);
+
+        Access::scopeSchool($q, $user, 's.school_id', $schoolId);
+
+        return $q->get()->getResultArray();
+    }
+
+    /**
+     * Pulihkan data siswa yang pernah di-soft-delete.
+     *
+     * @param array<string, mixed> $user
+     */
+    public function restoreStudent(array $user, string $id): void
+    {
+        if (! in_array($user['role'], ['admin', 'owner'], true)) {
+            throw new AccessDenied('Hanya admin atau direktris yang dapat memulihkan data siswa.');
+        }
+
+        $db  = db_connect();
+        $row = $db->table('students')->where('id', $id)->where('deleted_at IS NOT NULL', null, false)->get()->getRowArray();
+        if ($row === null) {
+            throw new DomainError('Data siswa terhapus tidak ditemukan.');
+        }
+        Access::assertSchool($user, (string) $row['school_id']);
+
+        $db->table('students')->where('id', $id)->update([
+            'deleted_at' => null,
+            'updated_at' => now_utc(),
+        ]);
+
+        audit('student.restore', 'student', $id, ['full_name' => $row['full_name']], (string) $row['school_id']);
+        Access::forget();
     }
 
     /**

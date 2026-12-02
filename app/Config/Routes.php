@@ -139,6 +139,8 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->get('students', 'Web\ManageController::students', ['filter' => 'auth:admin,owner,teacher']);
     $routes->post('students', 'Web\ManageController::saveStudent', ['filter' => 'auth:admin,owner']);
     $routes->post('students/(:segment)', 'Web\ManageController::saveStudent/$1', ['filter' => 'auth:admin,owner']);
+    $routes->post('students/(:segment)/delete', 'Web\ManageController::deleteStudent/$1', ['filter' => 'auth:admin,owner']);
+    $routes->post('students/(:segment)/restore', 'Web\ManageController::restoreStudent/$1', ['filter' => 'auth:admin,owner']);
 
     $routes->get('users', 'Web\ManageController::users', ['filter' => 'auth:admin,owner']);
     $routes->post('users', 'Web\ManageController::storeUser', ['filter' => 'auth:admin,owner']);
