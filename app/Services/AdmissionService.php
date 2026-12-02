@@ -759,10 +759,10 @@ final class AdmissionService
         Access::assertSchool($user, (string) $lead['school_id']);
 
         $db->transException(true)->transStart();
-        if ($db->tableExists('live_chat_sessions')) {
+        if ($db->tableExists('live_chat_sessions') && $db->fieldExists('converted_lead_id', 'live_chat_sessions')) {
             $db->table('live_chat_sessions')
-                ->where('admission_lead_id', $id)
-                ->update(['admission_lead_id' => null]);
+                ->where('converted_lead_id', $id)
+                ->update(['converted_lead_id' => null]);
         }
         $db->table('admission_activities')->where('lead_id', $id)->delete();
         $db->table('admission_leads')->where('id', $id)->delete();
