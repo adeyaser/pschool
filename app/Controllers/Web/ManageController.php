@@ -71,7 +71,7 @@ class ManageController extends BaseController
         $svc       = new SchoolService();
         $branchId  = $user['role'] === 'owner' ? ($this->request->getGet('school_id') ?: session('owner_branch')) : $user['school_id'];
         $teachers  = in_array($user['role'], ['admin', 'owner'], true)
-            ? $svc->listUsers($user, 'teacher', is_string($branchId) ? $branchId : null)
+            ? $svc->listUsers($user, 'teacher', $user['role'] === 'owner' ? null : (is_string($branchId) ? $branchId : null))
             : [];
 
         return $this->page('manage/classes', [
