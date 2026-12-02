@@ -35,44 +35,36 @@ $deletedBranches = $deletedBranches ?? [];
               <tr>
                 <td>
                   <div style="font-weight:700"><?= esc($b['name']) ?> <span class="chip chip--primary"><?= esc($b['code']) ?></span></div>
-                  <div style="font-size:0.75rem;color:var(--neutral-600)"><?= esc($b['address'] ?: '-') ?> · <?= esc($b['timezone']) ?></div>
-                  <details style="margin-top:6px">
-                    <summary style="cursor:pointer;font-size:0.75rem;font-weight:600;color:var(--primary-600)">Ubah Data Cabang</summary>
-                    <form method="post" action="<?= site_url('branches/' . $b['id']) ?>" class="stack" style="margin-top:8px;padding:10px;background:var(--neutral-100);border-radius:5px">
-                      <?= csrf_field() ?>
-                      <div class="form-grid form-grid-2">
-                        <div class="field"><label>Kode</label><input type="text" name="code" value="<?= esc($b['code'], 'attr') ?>" required class="input"></div>
-                        <div class="field"><label>Zona Waktu</label>
-                          <select name="timezone" class="input">
-                            <?php foreach (['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'] as $tz): ?>
-                              <option value="<?= $tz ?>" <?= $b['timezone'] === $tz ? 'selected' : '' ?>><?= $tz ?></option>
-                            <?php endforeach; ?>
-                          </select>
-                        </div>
-                      </div>
-                      <div class="field"><label>Nama Cabang</label><input type="text" name="name" value="<?= esc($b['name'], 'attr') ?>" required class="input"></div>
-                      <div class="field"><label>Alamat</label><input type="text" name="address" value="<?= esc((string) ($b['address'] ?? ''), 'attr') ?>" class="input"></div>
-                      <div class="form-grid form-grid-2">
-                        <div class="field"><label>Telepon</label><input type="text" name="phone" value="<?= esc((string) ($b['phone'] ?? ''), 'attr') ?>" class="input"></div>
-                        <div class="field"><label>ID Sub-Akun Gateway</label><input type="text" name="payment_account_ref" value="<?= esc((string) ($b['payment_account_ref'] ?? ''), 'attr') ?>" class="input"></div>
-                      </div>
-                      <button type="submit" class="btn btn-sm btn-primary">Simpan Perubahan</button>
-                    </form>
-                  </details>
+                  <div style="font-size:0.75rem;color:var(--neutral-600);margin-top:2px"><?= esc($b['address'] ?: '-') ?> · <?= esc($b['timezone']) ?></div>
+                  <?php if (! empty($b['phone'])): ?>
+                    <div style="font-size:0.75rem;color:var(--neutral-600)">Telp: <?= esc($b['phone']) ?></div>
+                  <?php endif; ?>
                 </td>
                 <td data-label="Kelas" class="num"><?= (int) $b['class_count'] ?></td>
                 <td data-label="Siswa" class="num"><?= (int) $b['student_count'] ?></td>
                 <td data-label="Staf" class="num"><?= (int) $b['staff_count'] ?></td>
                 <td data-label="Sub-Akun Gateway"><code><?= esc($b['payment_account_ref'] ?: '-') ?></code></td>
                 <td data-label="Aksi" data-actions>
-                  <?php if (count($branches) > 1): ?>
-                    <form method="post" action="<?= site_url('branches/' . $b['id'] . '/delete') ?>" style="margin:0" onsubmit="return confirm('Hapus cabang <?= esc($b['name'], 'js') ?> (<?= esc($b['code'], 'js') ?>)? Data historis tetap tersimpan aman (soft-delete) dan dapat dipulihkan kembali.')">
-                      <?= csrf_field() ?>
-                      <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                    </form>
-                  <?php else: ?>
-                    <span style="font-size:0.75rem;color:var(--neutral-500)">Cabang utama</span>
-                  <?php endif; ?>
+                  <div class="row" style="gap:6px;flex-wrap:nowrap">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-secondary js-edit-branch"
+                      data-action="<?= esc(site_url('branches/' . $b['id']), 'attr') ?>"
+                      data-code="<?= esc((string) $b['code'], 'attr') ?>"
+                      data-name="<?= esc((string) $b['name'], 'attr') ?>"
+                      data-timezone="<?= esc((string) $b['timezone'], 'attr') ?>"
+                      data-address="<?= esc((string) ($b['address'] ?? ''), 'attr') ?>"
+                      data-phone="<?= esc((string) ($b['phone'] ?? ''), 'attr') ?>"
+                      data-payref="<?= esc((string) ($b['payment_account_ref'] ?? ''), 'attr') ?>">
+                      Ubah
+                    </button>
+                    <?php if (count($branches) > 1): ?>
+                      <form method="post" action="<?= site_url('branches/' . $b['id'] . '/delete') ?>" style="margin:0" onsubmit="return confirm('Hapus cabang <?= esc($b['name'], 'js') ?> (<?= esc($b['code'], 'js') ?>)? Data historis tetap tersimpan aman (soft-delete) dan dapat dipulihkan kembali.')">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                      </form>
+                    <?php endif; ?>
+                  </div>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -150,4 +142,94 @@ $deletedBranches = $deletedBranches ?? [];
     </section>
   </div>
 </div>
+
+<!-- Modal Ubah Data Cabang (Lega, Rapi, & Bebas Terpotong di Desktop maupun Mobile) -->
+<div id="branchEditModal" class="fb-likes-backdrop" style="display:none;z-index:210" aria-hidden="true">
+  <div class="fb-likes-dialog" role="dialog" aria-modal="true" aria-labelledby="branchEditTitle" style="width:min(540px,100%);max-height:90dvh">
+    <div class="fb-likes-head">
+      <span id="branchEditTitle">Ubah Data Cabang</span>
+      <button type="button" class="btn btn-sm btn-text" id="branchEditClose" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="fb-likes-body" style="padding:16px">
+      <form id="branchEditForm" method="post" action="" class="stack">
+        <?= csrf_field() ?>
+        <div class="form-grid form-grid-2">
+          <div class="field">
+            <label for="editBranchCode">Kode Cabang</label>
+            <input id="editBranchCode" type="text" name="code" maxlength="10" required class="input">
+          </div>
+          <div class="field">
+            <label for="editBranchTz">Zona Waktu</label>
+            <select id="editBranchTz" name="timezone" class="input">
+              <option value="Asia/Jakarta">WIB (Asia/Jakarta)</option>
+              <option value="Asia/Makassar">WITA (Asia/Makassar)</option>
+              <option value="Asia/Jayapura">WIT (Asia/Jayapura)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="editBranchName">Nama Cabang</label>
+          <input id="editBranchName" type="text" name="name" maxlength="150" required class="input">
+        </div>
+
+        <div class="field">
+          <label for="editBranchAddr">Alamat Lengkap</label>
+          <input id="editBranchAddr" type="text" name="address" maxlength="255" class="input">
+        </div>
+
+        <div class="form-grid form-grid-2">
+          <div class="field">
+            <label for="editBranchPhone">Nomor Telepon</label>
+            <input id="editBranchPhone" type="text" name="phone" maxlength="30" class="input">
+          </div>
+          <div class="field">
+            <label for="editBranchPayRef">ID Sub-Akun Gateway</label>
+            <input id="editBranchPayRef" type="text" name="payment_account_ref" maxlength="100" class="input">
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:4px">
+          <button type="button" class="btn btn-secondary" id="branchEditCancel">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var modal = document.getElementById('branchEditModal');
+  var form  = document.getElementById('branchEditForm');
+  if (!modal || !form) return;
+
+  function closeModal() {
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  document.querySelectorAll('.js-edit-branch').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      form.action = btn.getAttribute('data-action') || '';
+      document.getElementById('editBranchCode').value   = btn.getAttribute('data-code') || '';
+      document.getElementById('editBranchName').value   = btn.getAttribute('data-name') || '';
+      document.getElementById('editBranchTz').value     = btn.getAttribute('data-timezone') || 'Asia/Jakarta';
+      document.getElementById('editBranchAddr').value   = btn.getAttribute('data-address') || '';
+      document.getElementById('editBranchPhone').value  = btn.getAttribute('data-phone') || '';
+      document.getElementById('editBranchPayRef').value = btn.getAttribute('data-payref') || '';
+      modal.style.display = 'flex';
+      modal.setAttribute('aria-hidden', 'false');
+      document.getElementById('editBranchName').focus();
+    });
+  });
+
+  document.getElementById('branchEditClose').addEventListener('click', closeModal);
+  document.getElementById('branchEditCancel').addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+  });
+})();
+</script>
 <?= $this->endSection() ?>
