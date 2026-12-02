@@ -135,6 +135,17 @@ class InvoiceController extends BaseController
         }
     }
 
+    public function delete(string $id): RedirectResponse
+    {
+        try {
+            (new InvoiceService())->delete(Auth::require(), $id);
+
+            return redirect()->to(site_url('invoices'))->with('success', 'Tagihan berhasil dihapus.');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('invoices'))->with('error', $e->getMessage());
+        }
+    }
+
     public function receipt(string $id): RedirectResponse|string
     {
         try {

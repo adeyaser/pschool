@@ -500,6 +500,43 @@ final class InvoiceService
     }
 
     /**
+     * Hapus tagihan yang belum menerima pembayaran (beserta item, pengingat, & jurnal terkait).
+     *
+     * @param array<string, mixed> $user
+     */
+    public function delete(array $user, string $invoiceId): void
+    {
+        if (! in_array($user['role'], ['admin', 'owner'], true)) {
+            throw new AccessDenied('Tidak diizinkan menghapus tagihan.');
+        }
+
+        $inv = $this->detail($user, $invoiceId);
+        if ((int) $inv['paid_amount'] > 0 || $inv['status'] === 'paid') {
+            throw new DomainError('Tagihan yang sudah menerima pembayaran tidak dapat dihapus agar pembukuan kas tetap akurat.');
+        }
+
+        $db = db_connect();
+        $db->transException(true)->transStart();
+        if ($db->tableExists('admission_leads') && $db->fieldExists('converted_invoice_id', 'admission_leads')) {
+            $db->table('admission_leads')
+                ->where('converted_invoice_id', $invoiceId)
+                ->update(['converted_invoice_id' => null]);
+        }
+        $db->table('ledger_entries')->where('invoice_id', $invoiceId)->delete();
+        $db->table('payments')->where('invoice_id', $invoiceId)->delete();
+        $db->table('invoice_reminders')->where('invoice_id', $invoiceId)->delete();
+        $db->table('invoice_items')->where('invoice_id', $invoiceId)->delete();
+        $db->table('invoices')->where('id', $invoiceId)->delete();
+        $db->transComplete();
+
+        audit('invoice.delete', 'invoice', $invoiceId, [
+            'number'       => $inv['number'],
+            'title'        => $inv['title'],
+            'total_amount' => $inv['total_amount'],
+        ], (string) $inv['school_id']);
+    }
+
+    /**
      * Pengingat otomatis H-3, H-0, H+3 + pembaruan status overdue (`php spark billing:remind`).
      *
      * @return array{overdue_marked:int, reminders_sent:int}

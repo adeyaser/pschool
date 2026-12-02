@@ -124,11 +124,16 @@
               <td data-label="Status"><?= chip(invoice_label($inv['effective_status'])) ?></td>
               <td data-label="Nominal" class="num"><?= esc(rupiah($inv['total_amount'])) ?></td>
               <td data-label="Terbayar" class="num"><?= esc(rupiah($inv['paid_amount'])) ?></td>
-              <td data-actions>
-                <div class="row" style="gap:6px">
+              <td data-label="Aksi" data-actions style="white-space:nowrap">
+                <div class="row" style="gap:6px;flex-wrap:nowrap">
                   <a href="<?= site_url('invoices/' . $inv['id']) ?>" class="btn btn-sm btn-secondary">Kelola</a>
                   <?php if ($inv['paid_amount'] > 0): ?>
                     <a href="<?= site_url('invoices/' . $inv['id'] . '/receipt') ?>" class="btn btn-sm btn-text">Kuitansi</a>
+                  <?php else: ?>
+                    <form method="post" action="<?= site_url('invoices/' . $inv['id'] . '/delete') ?>" style="margin:0" onsubmit="return confirm('Hapus tagihan <?= esc($inv['number'], 'js') ?> — <?= esc($inv['student_name'], 'js') ?>?')">
+                      <?= csrf_field() ?>
+                      <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                    </form>
                   <?php endif; ?>
                 </div>
               </td>

@@ -77,6 +77,7 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('invoices/(:segment)/checkout', 'Web\InvoiceController::checkout/$1', ['filter' => 'auth:parent']);
     $routes->post('invoices/(:segment)/verify-manual', 'Web\InvoiceController::verifyManual/$1', ['filter' => 'auth:admin,owner']);
     $routes->post('invoices/(:segment)/void', 'Web\InvoiceController::void/$1', ['filter' => 'auth:admin,owner']);
+    $routes->post('invoices/(:segment)/delete', 'Web\InvoiceController::delete/$1', ['filter' => 'auth:admin,owner']);
     $routes->get('invoices/(:segment)/receipt', 'Web\InvoiceController::receipt/$1');
 
     // Rekonsiliasi Harian, Pivot WebDataRocks, & Ekspor Laporan CSV/Excel/PDF
