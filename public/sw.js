@@ -1,5 +1,5 @@
 /* PSchool Service Worker — App Shell Cache, Offline Fallback, & Web Push FCM */
-const CACHE_NAME = 'pschool-shell-v5';
+const CACHE_NAME = 'pschool-shell-v6';
 const OFFLINE_URL = './offline.html';
 const PRECACHE = [
   OFFLINE_URL,
@@ -30,8 +30,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Jangan intersep media bertanda tangan (mendukung HTTP 206 Range video) atau REST API.
-  if (url.pathname.includes('/m/') || url.pathname.includes('/api/')) return;
+  // Jangan intersep media bertanda tangan (mendukung HTTP 206 Range video), unduhan (?dl=1), atau REST API.
+  if (url.pathname.includes('/m/') || url.pathname.includes('/api/') || url.searchParams.has('dl')) return;
 
   // Aset statis ber-versi (?v=...): Cache-First agar halaman terbuka seketika.
   if (url.pathname.includes('/assets/')) {
@@ -50,10 +50,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigasi halaman HTML: Network-First, jatuh ke halaman notifikasi offline profesional bila koneksi putus.
+  // Navigasi halaman HTML: Network-First dengan 1x retry otomatis untuk gangguan sinyal sesaat di mobile.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match(OFFLINE_URL))
+      fetch(req).catch(() =>
+        new Promise((resolve) => setTimeout(resolve, 450))
+          .then(() => fetch(req.url, { credentials: 'same-origin', cache: 'no-store' }))
+          .catch(() => caches.match(OFFLINE_URL))
+      )
     );
   }
 });

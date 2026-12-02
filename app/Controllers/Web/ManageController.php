@@ -19,11 +19,13 @@ class ManageController extends BaseController
     public function branches(): string
     {
         $user = Auth::require();
+        $svc  = new SchoolService();
 
         return $this->page('manage/branches', [
-            'pageTitle' => 'Cabang Yayasan',
-            'activeNav' => 'branches',
-            'branches'  => (new SchoolService())->listBranches($user),
+            'pageTitle'       => 'Cabang Yayasan',
+            'activeNav'       => 'branches',
+            'branches'        => $svc->listBranches($user),
+            'deletedBranches' => $svc->listDeletedBranches($user),
         ]);
     }
 
@@ -35,6 +37,31 @@ class ManageController extends BaseController
             return redirect()->to(site_url('branches'))->with('success', 'Data cabang disimpan.');
         } catch (DomainError|AccessDenied $e) {
             return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    public function deleteBranch(string $id): RedirectResponse
+    {
+        try {
+            (new SchoolService())->deleteBranch(Auth::require(), $id);
+            if (session('owner_branch') === $id) {
+                session()->remove('owner_branch');
+            }
+
+            return redirect()->to(site_url('branches'))->with('success', 'Cabang berhasil dihapus (arsip soft-delete).');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('branches'))->with('error', $e->getMessage());
+        }
+    }
+
+    public function restoreBranch(string $id): RedirectResponse
+    {
+        try {
+            (new SchoolService())->restoreBranch(Auth::require(), $id);
+
+            return redirect()->to(site_url('branches'))->with('success', 'Cabang berhasil dipulihkan kembali.');
+        } catch (DomainError|AccessDenied $e) {
+            return redirect()->to(site_url('branches'))->with('error', $e->getMessage());
         }
     }
 

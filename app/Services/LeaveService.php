@@ -54,13 +54,17 @@ final class LeaveService
             'created_at'   => now_utc(),
         ]);
 
-        $name = $student['nickname'] ?: strtok($student['full_name'], ' ');
+        $name       = $student['nickname'] ?: strtok($student['full_name'], ' ');
+        $typeLabel  = $type === 'sick' ? 'Sakit' : 'Izin';
+        $dateRange  = tgl($from) . ($to !== $from ? ' – ' . tgl($to) : '');
+        $shortNote  = mb_strlen($reason) > 120 ? (mb_substr($reason, 0, 117) . '...') : $reason;
         (new NotificationService())->notify(
             array_merge(NotificationService::teachersOfStudent($studentId), NotificationService::adminsOf($student['school_id'])),
             'leave_request',
-            'Pengajuan ' . ($type === 'sick' ? 'sakit' : 'izin'),
-            "{$name}: " . tgl($from) . ($to !== $from ? ' – ' . tgl($to) : ''),
-            'leave-requests'
+            "Pengajuan {$typeLabel}: {$name}",
+            "{$name} ({$dateRange}) — {$shortNote}",
+            'leave-requests',
+            ['leave_id' => $id, 'student_id' => $studentId]
         );
         audit('leave.create', 'leave_request', $id, [], $student['school_id']);
 
@@ -122,12 +126,18 @@ final class LeaveService
         }
         $db->transComplete();
 
+        $student   = $db->table('students')->select('full_name, nickname')->where('id', $leave['student_id'])->get()->getRowArray();
+        $childName = $student ? ($student['nickname'] ?: strtok((string) $student['full_name'], ' ')) : 'Anak Anda';
+        $typeLabel = ($leave['type'] ?? '') === 'sick' ? 'sakit' : 'izin';
+        $dateRange = tgl($leave['date_from']) . (($leave['date_to'] ?? $leave['date_from']) !== $leave['date_from'] ? ' – ' . tgl($leave['date_to']) : '');
+
         (new NotificationService())->notify(
             [$leave['requested_by']],
             'leave_reviewed',
-            $approve ? 'Izin disetujui' : 'Izin ditolak',
-            'Pengajuan untuk ' . tgl($leave['date_from']) . ($approve ? ' telah disetujui.' : ' tidak disetujui. Hubungi sekolah untuk info lanjut.'),
-            'leave-requests'
+            $approve ? "Pengajuan {$typeLabel} {$childName} disetujui" : "Pengajuan {$typeLabel} {$childName} ditolak",
+            "Pengajuan {$typeLabel} {$childName} ({$dateRange}) " . ($approve ? 'telah disetujui sekolah.' : 'tidak disetujui. Hubungi sekolah untuk info lanjut.'),
+            'leave-requests',
+            ['leave_id' => $id, 'student_id' => $leave['student_id']]
         );
         audit('leave.' . $status, 'leave_request', $id, [], $leave['school_id']);
     }

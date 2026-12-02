@@ -856,20 +856,87 @@
     });
   }
 
-  // Aktifkan otomatis: (1) jika izin sudah granted -> sinkronisasi langsung;
-  // (2) jika dibuka dari aplikasi PWA terpasang (standalone) dan izin masih 'default' -> minta izin otomatis pada sentuhan pertama.
-  const isPwaStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  // Banner permintaan izin notifikasi FCM (muncul di browser & PWA bila izin masih 'default')
+  function showFcmPermissionPrompt() {
+    if (document.getElementById('psFcmPromptBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'psFcmPromptBar';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Aktifkan notifikasi');
+    bar.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:255;width:min(460px,calc(100vw - 24px));background:#FFFFFF;border:1px solid var(--primary-border,#CBD5E1);border-left:4px solid var(--primary-600,#2F6F6B);border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.20);padding:12px 14px;display:flex;align-items:center;gap:10px;font-family:inherit';
+
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0';
+    const title = document.createElement('div');
+    title.style.cssText = 'font-weight:700;font-size:0.875rem;color:#0F172A;margin-bottom:2px';
+    title.textContent = 'Aktifkan Notifikasi Push';
+    const desc = document.createElement('div');
+    desc.style.cssText = 'font-size:0.78rem;color:#475569;line-height:1.35';
+    desc.textContent = 'Agar kabar aktivitas anak, izin/sakit, dan tagihan langsung masuk ke perangkat ini.';
+    info.appendChild(title);
+    info.appendChild(desc);
+
+    const allowBtn = document.createElement('button');
+    allowBtn.type = 'button';
+    allowBtn.textContent = 'Izinkan';
+    allowBtn.style.cssText = 'border:none;background:var(--primary-600,#2F6F6B);color:#FFFFFF;font-weight:700;font-size:0.8125rem;padding:8px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;flex-shrink:0';
+    allowBtn.addEventListener('click', async () => {
+      allowBtn.disabled = true;
+      allowBtn.textContent = 'Memproses...';
+      try {
+        await initFcmWeb(true);
+        bar.remove();
+      } catch (_) {
+        allowBtn.disabled = false;
+        allowBtn.textContent = 'Izinkan';
+      }
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Nanti saja');
+    closeBtn.textContent = '×';
+    closeBtn.style.cssText = 'border:none;background:#F1F5F9;color:#475569;width:28px;height:28px;border-radius:6px;font-size:1rem;line-height:1;cursor:pointer;flex-shrink:0';
+    closeBtn.addEventListener('click', () => {
+      sessionStorage.setItem('ps_fcm_prompt_dismissed', '1');
+      bar.remove();
+    });
+
+    bar.appendChild(info);
+    bar.appendChild(allowBtn);
+    bar.appendChild(closeBtn);
+    document.body.appendChild(bar);
+  }
+
+  // Aktifkan otomatis:
+  // (1) Jika izin sudah 'granted' -> langsung sinkronisasi token FCM ke server.
+  // (2) Jika izin masih 'default' -> tampilkan banner izin 1-klik + minta izin otomatis pada sentuhan pertama (browser & PWA).
   if (cfg.fcmWeb && cfg.fcmWeb.apiKey && 'Notification' in window) {
     if (Notification.permission === 'granted') {
       window.addEventListener('load', () => {
         initFcmWeb(false).catch(() => {});
       });
-    } else if (Notification.permission === 'default' && isPwaStandalone && !localStorage.getItem('ps_fcm_auto_asked')) {
-      const autoAskOnce = () => {
-        localStorage.setItem('ps_fcm_auto_asked', '1');
-        initFcmWeb(true).catch(() => {});
-      };
-      window.addEventListener('pointerdown', autoAskOnce, { once: true, passive: true });
+    } else if (Notification.permission === 'default') {
+      if (!sessionStorage.getItem('ps_fcm_prompt_dismissed')) {
+        window.addEventListener('load', () => {
+          setTimeout(() => {
+            if (Notification.permission === 'default') {
+              showFcmPermissionPrompt();
+            }
+          }, 900);
+        });
+      }
+      if (!localStorage.getItem('ps_fcm_auto_asked')) {
+        const autoAskOnce = () => {
+          if (Notification.permission !== 'default') return;
+          localStorage.setItem('ps_fcm_auto_asked', '1');
+          initFcmWeb(true).then(() => {
+            const bar = document.getElementById('psFcmPromptBar');
+            if (bar) bar.remove();
+          }).catch(() => {});
+        };
+        window.addEventListener('pointerdown', autoAskOnce, { once: true, passive: true });
+      }
     }
   }
 

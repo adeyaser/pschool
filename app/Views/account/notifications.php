@@ -39,7 +39,11 @@
             <div style="font-size:0.75rem;color:var(--neutral-600);margin-top:4px"><?= esc(relative_time($n['created_at'])) ?></div>
           </div>
           <?php if (! empty($n['link'])): ?>
-            <a href="<?= site_url($n['link']) ?>" class="btn btn-sm btn-secondary">Buka</a>
+            <?php
+              $nLink = (string) $n['link'];
+              $nHref = preg_match('#^https?://#i', $nLink) === 1 ? $nLink : site_url($nLink);
+            ?>
+            <a href="<?= esc($nHref, 'attr') ?>" class="btn btn-sm btn-secondary">Buka</a>
           <?php endif; ?>
         </div>
       <?php endforeach; ?>

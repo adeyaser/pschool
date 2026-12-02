@@ -206,20 +206,52 @@
         }
       } catch (e) {}
 
+      function resolveAppBase() {
+        try {
+          if (navigator.serviceWorker && navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL) {
+            return new URL('./', navigator.serviceWorker.controller.scriptURL).href;
+          }
+        } catch (e) {}
+        return window.location.origin + '/';
+      }
+
+      var appBase = resolveAppBase();
+
+      function isOfflineRoute() {
+        var p = window.location.pathname || '';
+        return /\/offline(\.html)?$/i.test(p);
+      }
+
+      function goBackOnline() {
+        pill.classList.add('is-online');
+        text.textContent = 'Koneksi tersambung kembali';
+        desc.textContent = 'Mengarahkan Anda kembali ke halaman aplikasi...';
+        if (!isOfflineRoute()) {
+          window.location.reload();
+          return;
+        }
+        var lastUrl = '';
+        try { lastUrl = sessionStorage.getItem('ps_last_url') || ''; } catch (e) {}
+        var target = (lastUrl && !/\/offline(\.html)?(\?|$)/i.test(lastUrl)) ? lastUrl : (appBase + 'dashboard');
+        window.location.replace(target);
+      }
+
       function tryReconnect() {
         retryBtn.disabled = true;
         retryBtn.textContent = 'Memeriksa koneksi...';
-        fetch('./api/v1/health', { cache: 'no-store' })
+        fetch(appBase + 'api/v1/health', { cache: 'no-store' })
           .then(function (r) {
             if (r.ok) {
-              pill.classList.add('is-online');
-              text.textContent = 'Koneksi tersambung kembali';
-              desc.textContent = 'Mengarahkan Anda kembali ke halaman aplikasi...';
-              var target = sessionStorage.getItem('ps_last_url') || './dashboard';
-              window.location.replace(target);
+              goBackOnline();
               return;
             }
-            throw new Error('offline');
+            return fetch(appBase, { method: 'HEAD', cache: 'no-store' }).then(function (r2) {
+              if (r2.ok || (r2.status >= 200 && r2.status < 500)) {
+                goBackOnline();
+                return;
+              }
+              throw new Error('offline');
+            });
           })
           .catch(function () {
             retryBtn.disabled = false;
@@ -235,7 +267,7 @@
         if (window.history.length > 1) {
           window.history.back();
         } else {
-          window.location.href = './dashboard';
+          window.location.href = appBase + 'dashboard';
         }
       });
 

@@ -14,38 +14,42 @@
 <div class="narrow-col stack-lg">
   <!-- Pemilih Kelas & Tanggal -->
   <section class="surface">
-    <form method="get" action="<?= site_url('attendance') ?>" class="form-grid form-grid-3" style="align-items:end">
-      <?php if (can('owner') && $branches !== []): ?>
+    <form method="get" action="<?= site_url('attendance') ?>" class="stack" style="gap:12px">
+      <div class="form-grid <?= (can('owner') && $branches !== []) ? 'form-grid-3' : 'form-grid-2' ?>">
+        <?php if (can('owner') && $branches !== []): ?>
+          <div class="field">
+            <label for="attBranch">Cabang</label>
+            <select id="attBranch" name="school_id" class="input" onchange="this.form.submit()">
+              <option value="">Semua Cabang</option>
+              <?php foreach ($branches as $b): ?>
+                <option value="<?= esc($b['id'], 'attr') ?>" <?= $branchId === $b['id'] ? 'selected' : '' ?>>
+                  <?= esc($b['code']) ?> — <?= esc($b['name']) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+        <?php endif; ?>
+
         <div class="field">
-          <label for="attBranch">Cabang</label>
-          <select id="attBranch" name="school_id" class="input" onchange="this.form.submit()">
-            <option value="">Semua Cabang</option>
-            <?php foreach ($branches as $b): ?>
-              <option value="<?= esc($b['id'], 'attr') ?>" <?= $branchId === $b['id'] ? 'selected' : '' ?>>
-                <?= esc($b['code']) ?> — <?= esc($b['name']) ?>
+          <label for="attClass">Kelas</label>
+          <select id="attClass" name="class_id" class="input" onchange="this.form.submit()">
+            <?php foreach ($classes as $c): ?>
+              <option value="<?= esc($c['id'], 'attr') ?>" <?= $classId === $c['id'] ? 'selected' : '' ?>>
+                <?= esc($c['name']) ?> (<?= esc($c['school_code']) ?>)
               </option>
             <?php endforeach; ?>
           </select>
         </div>
-      <?php endif; ?>
 
-      <div class="field">
-        <label for="attClass">Kelas</label>
-        <select id="attClass" name="class_id" class="input">
-          <?php foreach ($classes as $c): ?>
-            <option value="<?= esc($c['id'], 'attr') ?>" <?= $classId === $c['id'] ? 'selected' : '' ?>>
-              <?= esc($c['name']) ?> (<?= esc($c['school_code']) ?>)
-            </option>
-          <?php endforeach; ?>
-        </select>
+        <div class="field">
+          <label for="attDate">Tanggal</label>
+          <input id="attDate" type="date" name="date" value="<?= esc($date, 'attr') ?>" max="<?= esc(today_local(), 'attr') ?>" class="input">
+        </div>
       </div>
 
-      <div class="field">
-        <label for="attDate">Tanggal</label>
-        <div class="row" style="gap:8px">
-          <input id="attDate" type="date" name="date" value="<?= esc($date, 'attr') ?>" max="<?= esc(today_local(), 'attr') ?>" class="input">
-          <button type="submit" class="btn btn-secondary">Buka</button>
-        </div>
+      <div class="row-between" style="gap:8px">
+        <span style="font-size:0.75rem;color:var(--neutral-600)">Pilih cabang/kelas atau ubah tanggal lalu klik <strong>Buka</strong>.</span>
+        <button type="submit" class="btn btn-sm btn-primary">Buka Absensi</button>
       </div>
     </form>
   </section>
@@ -68,16 +72,18 @@
       <input type="hidden" name="client_updated_at" value="">
 
       <section class="surface stack">
-        <div class="row-between">
-          <div>
+        <div class="row-between" style="align-items:flex-start">
+          <div style="flex:1 1 260px;min-width:0">
             <h2><?= esc($sheet['class']['name']) ?></h2>
-            <div style="font-size:0.875rem;color:var(--neutral-600)">
+            <div style="font-size:0.875rem;color:var(--neutral-600);margin-top:2px">
               <?= esc(tgl($sheet['date'])) ?> · Semua siswa otomatis ditandai <strong>Hadir</strong>; ubah hanya yang berhalangan.
             </div>
           </div>
-          <?= $sheet['saved']
-              ? chip(['Tersimpan', 'success', 'check'])
-              : chip(['Draf baru', 'neutral', 'clock']) ?>
+          <div style="flex-shrink:0">
+            <?= $sheet['saved']
+                ? chip(['Tersimpan', 'success', 'check'])
+                : chip(['Draf baru', 'neutral', 'clock']) ?>
+          </div>
         </div>
 
         <div>

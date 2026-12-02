@@ -48,8 +48,8 @@ final class FcmClient
             ],
         ];
 
-        if ($link !== null) {
-            $absolute = site_url($link);
+        if ($link !== null && $link !== '') {
+            $absolute = preg_match('#^https?://#i', $link) === 1 ? $link : site_url($link);
             $message['data']['link'] = $absolute;
             // FCM hanya menerima link HTTPS untuk webpush fcm_options.
             if (str_starts_with($absolute, 'https://')) {

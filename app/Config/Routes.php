@@ -129,6 +129,8 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->get('branches', 'Web\ManageController::branches', ['filter' => 'auth:owner']);
     $routes->post('branches', 'Web\ManageController::saveBranch', ['filter' => 'auth:owner']);
     $routes->post('branches/(:segment)', 'Web\ManageController::saveBranch/$1', ['filter' => 'auth:owner']);
+    $routes->post('branches/(:segment)/delete', 'Web\ManageController::deleteBranch/$1', ['filter' => 'auth:owner']);
+    $routes->post('branches/(:segment)/restore', 'Web\ManageController::restoreBranch/$1', ['filter' => 'auth:owner']);
 
     $routes->get('classes', 'Web\ManageController::classes', ['filter' => 'auth:admin,owner,teacher']);
     $routes->post('classes', 'Web\ManageController::saveClass', ['filter' => 'auth:admin,owner']);

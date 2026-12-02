@@ -291,7 +291,7 @@ final class FeedService
                         'feed.like',
                         'Aktivitas Disukai',
                         ($user['full_name'] ?: 'Seseorang') . ' menyukai postingan aktivitas Anda.',
-                        site_url('feed/' . $postId),
+                        'feed/' . $postId,
                         ['post_id' => $postId]
                     );
                 } catch (Throwable) {
@@ -391,7 +391,7 @@ final class FeedService
                         'feed.comment_like',
                         'Komentar Disukai',
                         ($user['full_name'] ?: 'Seseorang') . ' menyukai komentar Anda.',
-                        site_url('feed/' . $postId . '#comments'),
+                        'feed/' . $postId . '#comments',
                         ['post_id' => $postId, 'comment_id' => $commentId]
                     );
                 } catch (Throwable) {

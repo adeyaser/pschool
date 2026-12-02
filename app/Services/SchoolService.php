@@ -102,6 +102,91 @@ final class SchoolService
     }
 
     /**
+     * Soft-delete cabang (khusus Direktris / owner). Data historis tetap terjaga di database.
+     *
+     * @param array<string, mixed> $user
+     */
+    public function deleteBranch(array $user, string $id): void
+    {
+        if ($user['role'] !== 'owner') {
+            throw new AccessDenied('Hanya direktris yang dapat menghapus cabang.');
+        }
+
+        $db  = db_connect();
+        $row = $db->table('schools')
+            ->where('id', $id)
+            ->where('deleted_at', null)
+            ->get()->getRowArray();
+
+        if ($row === null) {
+            throw new DomainError('Cabang tidak ditemukan atau sudah dihapus.');
+        }
+
+        $activeCount = (int) $db->table('schools')->where('deleted_at', null)->countAllResults();
+        if ($activeCount <= 1) {
+            throw new DomainError('Minimal harus ada 1 cabang aktif di yayasan.');
+        }
+
+        $now = now_utc();
+        $db->table('schools')->where('id', $id)->update([
+            'deleted_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        audit('branch.delete', 'school', $id, ['code' => $row['code'], 'name' => $row['name']], $id);
+        Access::forget();
+    }
+
+    /**
+     * Daftar cabang yang telah di-soft-delete (khusus Direktris / owner).
+     *
+     * @param array<string, mixed> $user
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listDeletedBranches(array $user): array
+    {
+        if ($user['role'] !== 'owner') {
+            return [];
+        }
+
+        return db_connect()->table('schools')
+            ->where('deleted_at IS NOT NULL', null, false)
+            ->orderBy('deleted_at', 'DESC')
+            ->get()->getResultArray();
+    }
+
+    /**
+     * Pulihkan cabang yang pernah di-soft-delete (khusus Direktris / owner).
+     *
+     * @param array<string, mixed> $user
+     */
+    public function restoreBranch(array $user, string $id): void
+    {
+        if ($user['role'] !== 'owner') {
+            throw new AccessDenied('Hanya direktris yang dapat memulihkan cabang.');
+        }
+
+        $db  = db_connect();
+        $row = $db->table('schools')
+            ->where('id', $id)
+            ->where('deleted_at IS NOT NULL', null, false)
+            ->get()->getRowArray();
+
+        if ($row === null) {
+            throw new DomainError('Cabang terhapus tidak ditemukan.');
+        }
+
+        $db->table('schools')->where('id', $id)->update([
+            'deleted_at' => null,
+            'updated_at' => now_utc(),
+        ]);
+
+        audit('branch.restore', 'school', $id, ['code' => $row['code'], 'name' => $row['name']], $id);
+        Access::forget();
+    }
+
+    /**
      * @param array<string, mixed> $user
      *
      * @return list<array<string, mixed>>
@@ -115,6 +200,7 @@ final class SchoolService
                  WHERE e.class_id = c.id AND e.ends_on IS NULL AND st.deleted_at IS NULL) AS student_count')
             ->join('schools sc', 'sc.id = c.school_id')
             ->where('c.deleted_at', null)
+            ->where('sc.deleted_at', null)
             ->orderBy('sc.name')->orderBy('c.name');
 
         Access::scopeSchool($q, $user, 'c.school_id', $schoolId);
